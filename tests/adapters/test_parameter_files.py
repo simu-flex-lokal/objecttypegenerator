@@ -1,0 +1,143 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from objekttypegenerator.adapters.parameter_files import (
+    DatabaseSettings,
+    ParameterFileError,
+    load_construction_period_shares,
+    load_design_temperatures,
+    load_run_configuration,
+    load_technologies,
+    resolve_path,
+)
+from objekttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
+from objekttypegenerator.domain.heat_load import Ventilation
+from objekttypegenerator.domain.sizing import Uniform
+from objekttypegenerator.domain.technologies import (
+    CalibratedTechnology,
+    ExcludedBy,
+    FixedConditionalTechnology,
+    Requires,
+    UnitLevel,
+)
+
+KFW_2025 = resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())
+CONFIG = Path(__file__).parents[2] / "configs" / "config-objekttypegenerator.yml"
+
+
+@pytest.fixture(scope="module")
+def technologies():
+    return {spec.name: spec for spec in load_technologies(KFW_2025)}
+
+
+def test_all_six_technologies_are_defined(technologies):
+    assert set(technologies) == {"pv", "battery", "heat_pump", "thermal_storage", "electric_vehicle", "balcony_pv"}
+
+
+def test_pv_house_type_margin_matches_planning_table_t1(technologies):
+    shares = technologies["pv"].margins[0].shares
+
+    np.testing.assert_allclose(shares, [[0.34, 0.09], [0.09, 0.06]])
+
+
+def test_battery_municipality_margin_matches_planning_table_t2(technologies):
+    margin = technologies["battery"].margins[1]
+
+    assert margin.shares[MunicipalityType.RURAL] == pytest.approx(0.18)
+
+
+def test_heat_pump_uses_the_construction_period_margin(technologies):
+    assert Axis.CONSTRUCTION_PERIOD in technologies["heat_pump"].axes
+
+
+def test_battery_requires_pv(technologies):
+    assert technologies["battery"].dependency == Requires("pv")
+
+
+def test_balcony_pv_is_drawn_per_household_and_excluded_by_pv(technologies):
+    spec = technologies["balcony_pv"]
+
+    assert isinstance(spec, CalibratedTechnology) and (spec.unit, spec.dependency) == (
+        UnitLevel.HOUSEHOLD, ExcludedBy("pv"))
+
+
+def test_thermal_storage_always_comes_with_a_heat_pump(technologies):
+    assert technologies["thermal_storage"] == FixedConditionalTechnology(
+        "thermal_storage", UnitLevel.BUILDING, "heat_pump", 1.0)
+
+
+def test_margin_values_follow_the_listed_axis_order(tmp_path):
+    path = tmp_path / "kfw.yaml"
+    path.write_text(
+        "technologies:\n  pv:\n    unit: building\n    all: 10\n    margins:\n"
+        "      - axes: [tenure, house_type]\n"
+        "        values: {owner: {efh_zfh: 40, mfh: 30}, tenant: {efh_zfh: 20, mfh: 10}}\n",
+        encoding="utf-8",
+    )
+
+    margin = load_technologies(path)[0].margins[0]
+
+    assert margin.shares[HouseType.MFH, Tenure.OWNER] == pytest.approx(0.30)
+
+
+def test_missing_category_is_reported(tmp_path):
+    path = tmp_path / "kfw.yaml"
+    path.write_text(
+        "technologies:\n  pv:\n    unit: building\n    all: 10\n    margins:\n"
+        "      - axes: [municipality_type]\n        values: {rural: 1, small_town: 2, medium_town: 3}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ParameterFileError, match="large_city"):
+        load_technologies(path)
+
+
+def test_construction_period_shares_are_fractions():
+    shares = load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd()))
+
+    assert shares[ConstructionPeriod.FROM_2002] == pytest.approx(0.225)
+
+
+def test_run_configuration_resolves_paths_relative_to_the_config_file():
+    configuration = load_run_configuration(CONFIG)
+
+    assert configuration.zensus_directory == (CONFIG.parent / ".." / "additional-information").resolve()
+
+
+def test_run_configuration_reads_the_pv_fallback():
+    configuration = load_run_configuration(CONFIG)
+
+    assert configuration.settings.sizing.pv_kwp[HouseType.MFH] == Uniform(5.0, 20.0)
+
+
+def test_run_configuration_reads_the_heat_pump_sizing():
+    configuration = load_run_configuration(CONFIG)
+
+    assert configuration.settings.sizing.heat_pump.ventilation == Ventilation(air_change_per_hour=0.6,
+                                                                              room_height_m=2.5)
+    assert configuration.heat_loss_schema == "ro_heat"
+
+
+def test_run_configuration_reads_the_database_connection():
+    database = load_run_configuration(CONFIG).database
+
+    assert isinstance(database, DatabaseSettings)
+    assert (database.host, database.port, database.name) == ("localhost", 54329, "infdb")
+
+
+def test_run_configuration_without_database_section_has_no_connection(tmp_path):
+    content = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    del content["objekttypegenerator"]["database"]
+    path = tmp_path / CONFIG.name
+    path.write_text(yaml.safe_dump(content), encoding="utf-8")
+
+    assert load_run_configuration(path).database is None
+
+
+def test_design_temperature_of_aachen_is_minus_12_degrees():
+    temperatures = load_design_temperatures(load_run_configuration(CONFIG).design_temperatures_path)
+
+    assert temperatures.nearest(np.array([50.776]), np.array([6.084])).tolist() == [-12.0]

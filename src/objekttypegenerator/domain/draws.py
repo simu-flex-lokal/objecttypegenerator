@@ -1,0 +1,156 @@
+"""Bernoulli draws of technologies per building or household (PLANNING.md, section T, steps 5–6).
+
+Every unit (building or household) carries, per axis, the probability of each category: one-hot where the
+category is known, ``(q, 1 - q)`` for the tenure of a building with owner share q. The unit's probability
+is the contraction of the calibrated rates with these vectors, i.e. the q-mixing of step 5.
+"""
+
+from dataclasses import dataclass
+from string import ascii_lowercase
+from typing import Callable, Mapping, Sequence
+
+import numpy as np
+
+from objekttypegenerator.domain.arrays import BoolArray, FloatArray, IntArray
+from objekttypegenerator.domain.categories import Axis
+from objekttypegenerator.domain.errors import CalibrationError
+from objekttypegenerator.domain.technologies import (
+    CalibratedTechnology,
+    ExcludedBy,
+    FixedConditionalTechnology,
+    Independent,
+    Requires,
+    TechnologySpec,
+    UnitLevel,
+    parent_of,
+)
+from objekttypegenerator.domain.tensors import AxisTensor
+
+_PROBABILITY_SLACK = 1e-9
+
+
+@dataclass(frozen=True)
+class UnitAttributes:
+    """Category probabilities per unit, shape ``(n, axis.size)`` for every axis."""
+
+    shares: Mapping[Axis, FloatArray]
+
+    def __len__(self) -> int:
+        return len(next(iter(self.shares.values())))
+
+
+@dataclass(frozen=True)
+class Units:
+    """Buildings and their households; ``building_index`` maps every household to its building."""
+
+    buildings: UnitAttributes
+    households: UnitAttributes
+    building_index: IntArray
+
+    def at(self, level: UnitLevel) -> UnitAttributes:
+        return self.buildings if level is UnitLevel.BUILDING else self.households
+
+
+@dataclass(frozen=True)
+class Draw:
+    """Outcome per unit plus the unconditional probability p_t it was drawn with."""
+
+    present: BoolArray
+    probability: FloatArray
+    level: UnitLevel
+
+    def for_households(self, building_index: IntArray) -> "Draw":
+        """A building draw repeated for each household of the building."""
+        if self.level is UnitLevel.HOUSEHOLD:
+            return self
+        return Draw(self.present[building_index], self.probability[building_index], UnitLevel.HOUSEHOLD)
+
+
+def one_hot(categories: IntArray, size: int) -> FloatArray:
+    return np.eye(size)[categories]
+
+
+def distribute_technologies(
+    specs: Sequence[TechnologySpec],
+    rates: Mapping[str, AxisTensor],
+    units: Units,
+    *,
+    rng_for: Callable[[str], np.random.Generator],
+) -> dict[str, Draw]:
+    """Draws every technology in the given (dependency) order, each at its own unit level.
+
+    Args:
+        specs: Technologies ordered so that parents come first (see ``distribution_order``).
+        rates: Calibrated rates of every ``CalibratedTechnology``.
+        units: Category probabilities of buildings and households.
+        rng_for: Independent random generator per technology name.
+    """
+    draws: dict[str, Draw] = {}
+    for spec in specs:
+        parents = {name: _at_level(draws[name], spec.unit, units.building_index) for name in parent_of(spec)}
+        probability = technology_probability(spec, units.at(spec.unit), rates=rates, parents=parents)
+        draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name))
+    return draws
+
+
+def technology_probability(
+    spec: TechnologySpec,
+    units: UnitAttributes,
+    *,
+    rates: Mapping[str, AxisTensor],
+    parents: Mapping[str, Draw],
+) -> FloatArray:
+    """Unconditional probability p_t of every unit."""
+    match spec:
+        case CalibratedTechnology():
+            return unit_probability(rates[spec.name], units)
+        case FixedConditionalTechnology():
+            return parents[spec.prerequisite].probability * spec.probability
+
+
+def unit_probability(rates: AxisTensor, units: UnitAttributes) -> FloatArray:
+    letters = ascii_lowercase[: len(rates.axes)]
+    subscripts = f"{letters}," + ",".join(f"n{letter}" for letter in letters) + "->n"
+    return np.einsum(subscripts, rates.values, *(units.shares[axis] for axis in rates.axes))
+
+
+def draw_technology(
+    spec: TechnologySpec,
+    probability: FloatArray,
+    parents: Mapping[str, Draw],
+    *,
+    rng: np.random.Generator,
+) -> Draw:
+    """Bernoulli draw with the conditional probability implied by the technology's dependency."""
+    eligible, conditional = _conditional_on_parent(spec, probability, parents)
+    if np.any(conditional > 1 + _PROBABILITY_SLACK):
+        raise CalibrationError(f"{spec.name}: conditional probability {conditional.max():.3f} exceeds 1")
+    return Draw(eligible & (rng.random(len(probability)) < conditional), probability, spec.unit)
+
+
+def _conditional_on_parent(
+    spec: TechnologySpec, probability: FloatArray, parents: Mapping[str, Draw]
+) -> tuple[BoolArray, FloatArray]:
+    match spec:
+        case FixedConditionalTechnology(prerequisite=prerequisite, probability=fixed):
+            return parents[prerequisite].present, np.full(len(probability), fixed)
+        case CalibratedTechnology(dependency=Requires(prerequisite=prerequisite)):
+            parent = parents[prerequisite]
+            return parent.present, _ratio(probability, parent.probability)
+        case CalibratedTechnology(dependency=ExcludedBy(excluder=excluder)):
+            parent = parents[excluder]
+            return ~parent.present, _ratio(probability, 1 - parent.probability)
+        case CalibratedTechnology(dependency=Independent()):
+            return np.ones(len(probability), dtype=bool), probability
+    raise TypeError(f"Unsupported technology specification: {spec!r}")
+
+
+def _ratio(numerator: FloatArray, denominator: FloatArray) -> FloatArray:
+    """numerator / denominator, with 0 / 0 = 0 and x / 0 = inf for x > 0 (which then fails the ≤ 1 check)."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(numerator > 0, numerator / denominator, 0.0)
+
+
+def _at_level(draw: Draw, level: UnitLevel, building_index: IntArray) -> Draw:
+    """A parent seen from the child's unit level (building parents of household children are repeated)."""
+    return draw.for_households(building_index) if level is UnitLevel.HOUSEHOLD else draw

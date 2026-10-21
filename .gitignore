@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local scratch files
+scratchpad/
+
+# Run outputs
+results/
+data/derived/*.csv
+*.log
+.coverage

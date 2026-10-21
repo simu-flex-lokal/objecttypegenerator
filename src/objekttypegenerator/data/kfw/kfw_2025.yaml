@@ -1,0 +1,82 @@
+# Shares of households with a technology, in percent (PLANNING.md, tables T.1 and T.2).
+# Replace this file (or point the run configuration to a new one) once the KfW 2026 Tabellenband is
+# published; the methodology and the code stay unchanged.
+#
+# Keys per technology:
+#   unit:     building | household  (level at which the technology is drawn)
+#   all:      share of all households ("Alle"); every margin is scaled to it before the IPF
+#   margins:  published shares by one grouping each; axes: house_type, tenure, municipality_type,
+#             construction_period
+#   requires / excluded_by: extension E1 (Voraussetzung) / E3 (Ausschluss)
+#   conditional_probability: E1 without a KfW value, p(t | prerequisite) set directly
+source:
+  name: KfW-Energiewendebarometer 2025
+  survey_end: 2025-03-31
+
+technologies:
+  pv:
+    unit: building
+    all: 16
+    margins:
+      - axes: [house_type, tenure]
+        source: Tabellenband 2025, Tab. 4 (Aufdach-PV, Balkonkraftwerke herausgerechnet)
+        values: {efh_zfh: {owner: 34, tenant: 9}, mfh: {owner: 9, tenant: 6}}
+      - axes: [municipality_type]
+        source: Tabellenband 2025, Tab. 4
+        values: {rural: 32, small_town: 22, medium_town: 14, large_city: 7}
+
+  battery:
+    unit: building
+    all: 9
+    requires: pv
+    margins:
+      - axes: [house_type, tenure]
+        source: Tabellenband 2025, Tab. 4
+        values: {efh_zfh: {owner: 22, tenant: 2}, mfh: {owner: 5, tenant: 2}}
+      - axes: [municipality_type]
+        source: Tabellenband 2025, Tab. 4
+        values: {rural: 18, small_town: 13, medium_town: 8, large_city: 3}
+
+  heat_pump:
+    unit: building
+    all: 8
+    margins:
+      - axes: [house_type, tenure]
+        source: Tabellenband 2025, Tab. 4 (Wärmepumpe als Hauptheizung)
+        values: {efh_zfh: {owner: 15, tenant: 6}, mfh: {owner: 8, tenant: 3}}
+      - axes: [municipality_type]
+        source: Tabellenband 2025, Tab. 4
+        values: {rural: 10, small_town: 13, medium_town: 6, large_city: 4}
+      - axes: [construction_period]
+        source: Bericht 2025, Grafik 5.5 (Extension E2)
+        values: {until_1978: 3, y1979_1994: 3, y1995_2001: 5, from_2002: 33}
+
+  thermal_storage:
+    unit: building
+    requires: heat_pump
+    # Not covered by KfW; every heat pump is assumed to come with a storage tank (PLANNING.md, section 6).
+    conditional_probability: 100
+
+  electric_vehicle:
+    unit: household
+    all: 9
+    margins:
+      - axes: [house_type, tenure]
+        source: Tabellenband 2025, Tab. 4 (E-Auto inkl. Plug-in-Hybrid, Brennstoffzelle, Vollhybrid)
+        values: {efh_zfh: {owner: 18, tenant: 4}, mfh: {owner: 8, tenant: 5}}
+      - axes: [municipality_type]
+        source: Tabellenband 2025, Tab. 4
+        values: {rural: 13, small_town: 11, medium_town: 9, large_city: 7}
+
+  balcony_pv:
+    unit: household
+    all: 4
+    # KfW counts balcony PV only for households without rooftop PV (categories are exclusive).
+    excluded_by: pv
+    margins:
+      - axes: [house_type, tenure]
+        source: Bericht 2025, Grafik 4.1 (Eigenheimbesitzer, Wohnungseigentümer, Mieter)
+        values: {efh_zfh: {owner: 6, tenant: 2}, mfh: {owner: 5, tenant: 2}}
+      - axes: [municipality_type]
+        source: Bericht 2025, Grafik 4.2
+        values: {rural: 5, small_town: 5, medium_town: 4, large_city: 3}

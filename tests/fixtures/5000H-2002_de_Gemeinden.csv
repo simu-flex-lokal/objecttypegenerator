@@ -1,0 +1,51 @@
+﻿Tabelle: 5000H-2002
+Haushalte: Größe des privaten Haushalts - Art des Gebäudes/Baujahr (Jahrzwanzigste)/Eigentumsform des Gebäudes/Gebäudetyp (Größe)/Heizungsart/Wohnungen im Gebäude;;;;;;;;;;;;
+Haushalte;;;;;;;;;;;;
+;;;010010000000 Flensburg, Stadt;010010000000 Flensburg, Stadt;010515163003 Averlak;010515163003 Averlak;010545417040 Grothusenkoog;010545417040 Grothusenkoog;010545492130 Süderhöft;010545492130 Süderhöft;053340002002 Aachen, Stadt;053340002002 Aachen, Stadt
+;;;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte;Haushalte
+;;;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl;Anzahl
+15.05.2022;Insgesamt;Insgesamt;51703;e;280;e;8;e;9;e;140079;e
+15.05.2022;Insgesamt;1 Wohnung;11504;e;226;e;6;e;4;e;21896;e
+15.05.2022;Insgesamt;2 Wohnungen;1795;e;21;e;3;e;4;e;7655;e
+15.05.2022;Insgesamt;3 - 6 Wohnungen;12927;e;26;e;-;;5;e;34229;e
+15.05.2022;Insgesamt;7 - 12 Wohnungen;16490;e;-;;-;;-;;42293;e
+15.05.2022;Insgesamt;13 und mehr Wohnungen;8985;e;-;;-;;-;;34003;e
+15.05.2022;1 Person;Insgesamt;27741;e;97;e;-;;3;e;74770;e
+15.05.2022;1 Person;1 Wohnung;2642;e;66;e;-;;.;;4391;e
+15.05.2022;1 Person;2 Wohnungen;829;e;11;e;-;;.;;3325;e
+15.05.2022;1 Person;3 - 6 Wohnungen;7520;e;19;e;-;;.;;17736;e
+15.05.2022;1 Person;7 - 12 Wohnungen;10264;e;-;;-;;.;;23750;e
+15.05.2022;1 Person;13 und mehr Wohnungen;6489;e;-;;-;;.;;25572;e
+15.05.2022;2 Personen;Insgesamt;14048;e;120;e;4;e;4;e;36758;e
+15.05.2022;2 Personen;1 Wohnung;4655;e;106;e;3;e;.;;8285;e
+15.05.2022;2 Personen;2 Wohnungen;564;e;9;e;-;;.;;2555;e
+15.05.2022;2 Personen;3 - 6 Wohnungen;3291;e;4;e;-;;.;;9934;e
+15.05.2022;2 Personen;7 - 12 Wohnungen;3809;e;-;;-;;.;;10914;e
+15.05.2022;2 Personen;13 und mehr Wohnungen;1730;e;-;;-;;.;;5073;e
+15.05.2022;3 Personen;Insgesamt;4777;e;31;e;3;e;-;;13759;e
+15.05.2022;3 Personen;1 Wohnung;1879;e;29;e;3;e;.;;3805;e
+15.05.2022;3 Personen;2 Wohnungen;207;e;-;;-;;.;;878;e
+15.05.2022;3 Personen;3 - 6 Wohnungen;1112;e;-;;-;;.;;3400;e
+15.05.2022;3 Personen;7 - 12 Wohnungen;1204;e;-;;-;;.;;3994;e
+15.05.2022;3 Personen;13 und mehr Wohnungen;379;e;-;;-;;.;;1681;e
+15.05.2022;4 Personen;Insgesamt;3258;e;13;e;3;e;-;;9538;e
+15.05.2022;4 Personen;1 Wohnung;1594;e;14;e;3;e;.;;3594;e
+15.05.2022;4 Personen;2 Wohnungen;125;e;3;e;-;;.;;575;e
+15.05.2022;4 Personen;3 - 6 Wohnungen;613;e;-;;-;;.;;2006;e
+15.05.2022;4 Personen;7 - 12 Wohnungen;689;e;-;;-;;.;;2284;e
+15.05.2022;4 Personen;13 und mehr Wohnungen;242;e;-;;-;;.;;1075;e
+15.05.2022;5 Personen;Insgesamt;1176;e;5;e;-;;-;;3405;e
+15.05.2022;5 Personen;1 Wohnung;507;e;5;e;-;;.;;1267;e
+15.05.2022;5 Personen;2 Wohnungen;38;e;-;;-;;.;;209;e
+15.05.2022;5 Personen;3 - 6 Wohnungen;253;e;-;;-;;.;;701;e
+15.05.2022;5 Personen;7 - 12 Wohnungen;292;e;-;;-;;.;;854;e
+15.05.2022;5 Personen;13 und mehr Wohnungen;91;e;-;;-;;.;;375;e
+15.05.2022;6 und mehr Personen;Insgesamt;704;e;5;e;-;;-;;1850;e
+15.05.2022;6 und mehr Personen;1 Wohnung;228;e;5;e;-;;.;;555;e
+15.05.2022;6 und mehr Personen;2 Wohnungen;31;e;-;;-;;.;;111;e
+15.05.2022;6 und mehr Personen;3 - 6 Wohnungen;145;e;-;;-;;.;;455;e
+15.05.2022;6 und mehr Personen;7 - 12 Wohnungen;243;e;-;;-;;.;;499;e
+15.05.2022;6 und mehr Personen;13 und mehr Wohnungen;57;e;-;;-;;.;;224;e
+__________
+© Statistische Ämter des Bundes und der Länder, Deutschland, 2026. Lizenziert unter der Datenlizenz Deutschland - Namensnennung - Version 2.0
+Stand: 05.10.2026 / 13:01:32

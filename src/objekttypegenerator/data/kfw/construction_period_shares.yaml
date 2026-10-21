@@ -1,0 +1,13 @@
+# Share of households per KfW Baualtersklasse, in percent: weights pi_a of extension E2,
+# N[g, r, a] = N[g, r] * pi_a (independence assumption, until Zensus weights crossed by Baujahr (T7) exist).
+#
+# Source: KfW-Energiewendebarometer 2025, Methoden- und Tabellenband, Tab. 2 ("Bekannte Sollverteilung",
+# based on infas 360): 1800-1979 57.7 %, 1980-2009 27.0 %, 2010-2023 15.3 %.
+# The class 1980-2009 is split onto the KfW classes proportionally to its years
+# (1980-1994: 15 of 30, 1995-2001: 7 of 30, 2002-2009: 8 of 30); "bis 1979" is taken as "bis 1978".
+source: KfW-Energiewendebarometer 2025, Methoden- und Tabellenband, Tab. 2
+shares:
+  until_1978: 57.7
+  y1979_1994: 13.5
+  y1995_2001: 6.3
+  from_2002: 22.5

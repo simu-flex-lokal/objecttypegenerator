@@ -1,0 +1,48 @@
+# Configuration file for objekttypegenerator
+#
+# Relative paths are relative to this file. "package:<path>" refers to the data files shipped with the
+# package (src/objekttypegenerator/data/).
+objekttypegenerator:
+    database: # PostgreSQL/PostGIS of the InfDB; only used with --source infdb / --sink infdb
+        host: localhost
+        port: 54329 # infdb-develop; infdb-demo is 54328
+        name: infdb
+        user: infdb_user
+        password: "infdb"
+    data:
+        input:
+            schema: basedata
+            heat_loss_schema: ro_heat # buildings_rc of the InfDB tool ro-heat (transmission heat loss per building)
+        output:
+            schema: objekttypegenerator
+    run:
+        seed: 42 # base seed; every step and Gemeinde gets its own derived random stream
+        technologies: "package:kfw/kfw_2025.yaml" # replace by a KfW 2026 file once the Tabellenband is published
+        construction_period_shares: "package:kfw/construction_period_shares.yaml"
+        design_temperatures: "package:din_en_12831/design_temperatures.csv"
+        zensus_directory: "../additional-information"
+        derived_directory: "../data/derived" # MaStR quantile files written by `objekttypegenerator derive-mastr`
+    households:
+        max_mean_household_size: 6.0 # more persons per household are treated as an InfDB artefact
+        min_households_for_municipality: 50 # below: household-size shares of the Bundesland
+    construction_years:
+        earliest: 1860 # first year of the InfDB class "-1919"
+        latest: 2022 # last year of the InfDB class "2020-" (Zensus 2022)
+    calibration:
+        tolerance: 1.0e-10
+        max_iterations: 1000
+    sizing:
+        # Fallbacks, used where no MaStR quantile file exists (PLANNING.md, section 3).
+        pv_kwp:
+            efh_zfh: {uniform: [3, 10]}
+            mfh: {uniform: [5, 20]}
+        battery_kwh_per_kwp: {fixed: 1.0} # placeholder; PLANNING.md derives the ratio from MaStR
+        balcony_pv_kwp: {fixed: 0.8} # placeholder; 800 W feed-in limit
+        heat_pump: # design heat load after DIN EN 12831 (PLANNING.md, section 5)
+            indoor_temperature_c: 20.0 # open point
+            ventilation: # TABULA Germany: air change 0.4 1/h use + 0.2 1/h infiltration, room height 2.5 m
+                air_change_per_hour: 0.6
+                room_height_m: 2.5
+        thermal_storage: # placeholder rule: V = litres_per_kw * P_WP + litres_per_person * persons
+            litres_per_kw: 25
+            litres_per_person: 50
