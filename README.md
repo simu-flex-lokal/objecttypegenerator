@@ -5,7 +5,10 @@ gets an *Objekttyp*, i.e. a combination of PV, battery storage, heat pump, therm
 plus sizes. The probabilities are KfW-Energiewendebarometer shares conditioned on house type × tenure,
 Gemeindetyp and Baualtersklasse. They are calibrated by IPF against Zensus 2022 household weights.
 
-The methodology is in [PLANNING.md](PLANNING.md) and the data sources are in [DATENQUELLEN.md](DATENQUELLEN.md).
+**Documentation:** <https://simu-flex-lokal.github.io/objecttypegenerator/> (usage, methodology, one page per
+technology, data sources and references). The sources are in `docs/`; preview them locally with
+`uv run --group docs zensical serve`. The working notes behind the methodology are in [PLANNING.md](PLANNING.md) and
+[DATENQUELLEN.md](DATENQUELLEN.md) (German).
 
 ## Installation
 
@@ -55,6 +58,7 @@ pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourse
 | `latitude`, `longitude` | WGS84 (location for the DIN EN 12831 design outdoor temperature) |
 | `mean_household_size_cell`, `mean_dwelling_area_m2` | optional, values of the 100 m Zensus cell |
 | `transmission_heat_loss_w_per_k` | optional, H_T = Σ U·A of the envelope in W/K (InfDB tool ro-heat); heat pumps stay unsized without it |
+| `window_replacement_year` | optional, year the windows were last replaced, empty if never (InfDB tool ro-heat); airtightness for the heat load |
 
 ### Output
 
@@ -90,8 +94,8 @@ uv run objecttypegenerator download-mastr && uv run objecttypegenerator derive-m
 | `objecttypegenerator.buildings_map` (view) | `buildings` + Objekttypen of the households (`"PV+BAT ×3, keine ×1"`) | footprint from `basedata.buildings.geom` (MultiPolygon, EPSG:25832) |
 | `objecttypegenerator.households_map` (view) | `households` | building centroid (Point) |
 
-Heat pumps are sized with the transmission heat loss from the InfDB tool **ro-heat** (`ro_heat.buildings_rc`,
-schema `data.input.heat_loss_schema`). Run it for the Gemeinde first (`bash tools/tools.sh -t ro-heat <AGS>` in
+Heat pumps are sized with the transmission heat loss and the window replacement year from the InfDB tool **ro-heat**
+(`ro_heat.buildings_rc` and `buildings_refurbished_status`, schema `data.input.heat_loss_schema`). Run it for the Gemeinde first (`bash tools/tools.sh -t ro-heat <AGS>` in
 infdb-pylovo); otherwise heat pumps are distributed but unsized and the run logs a warning. Method, parameters,
 the Reichshof check and the open points: [PLANNING.md, section 5](PLANNING.md#5--wärmepumpen-verteilen-und-dimensionieren).
 

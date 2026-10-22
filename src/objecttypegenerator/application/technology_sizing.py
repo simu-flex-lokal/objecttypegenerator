@@ -10,7 +10,8 @@ from objecttypegenerator.application.settings import SizingSettings
 from objecttypegenerator.domain.arrays import FloatArray
 from objecttypegenerator.domain.draws import Draw
 from objecttypegenerator.domain.heat_load import DesignTemperatures, design_heat_load_kw, heated_areas_m2
-from objecttypegenerator.domain.sizing import size_battery, size_pv, size_thermal_storage, sized
+from objecttypegenerator.domain.hot_water import HotWaterDemand, hot_water_demand
+from objecttypegenerator.domain.sizing import size_battery, size_heat_pump, size_pv, size_thermal_storage, sized
 
 PV, BATTERY, HEAT_PUMP, THERMAL_STORAGE, ELECTRIC_VEHICLE, BALCONY_PV = (
     "pv", "battery", "heat_pump", "thermal_storage", "electric_vehicle", "balcony_pv")
@@ -56,22 +57,37 @@ def _battery_kwh(s: SizingInput) -> FloatArray:
 
 
 def _heat_pump_kw(s: SizingInput) -> FloatArray:
-    """Design heat load of the building; NaN where its transmission heat loss is unknown."""
+    """Design heat load plus hot water over the hours without blocking; NaN where H_T is unknown."""
+    heat_pump = s.settings.heat_pump
+    return size_heat_pump(_design_heat_load_kw(s), _hot_water(s).daily_kwh,
+                          blocking_hours_per_day=heat_pump.blocking_hours_per_day)
+
+
+def _design_heat_load_kw(s: SizingInput) -> FloatArray:
+    """Design heat load of the buildings with heat pump; NaN elsewhere and where H_T is unknown."""
     buildings, heat_pump = s.outcome.buildings, s.settings.heat_pump
     rows = np.flatnonzero(s.draws[HEAT_PUMP].present)
     areas = heated_areas_m2(s.outcome.population.occupancy.households, buildings.mean_dwelling_area_m2)[rows]
+    years = s.outcome.construction_years[rows]
     outdoor_c = s.design_temperatures.nearest(buildings.latitude[rows], buildings.longitude[rows])
     loads = np.full(len(buildings), np.nan)
     loads[rows] = design_heat_load_kw(buildings.transmission_heat_loss_w_per_k[rows],
-                                      heat_pump.ventilation.heat_loss_w_per_k(areas),
+                                      heat_pump.ventilation.heat_loss_w_per_k(
+                                          areas, years, buildings.window_replacement_year[rows]),
                                       heat_pump.indoor_temperature_c - outdoor_c)
     return loads
 
 
 def _thermal_storage_litres(s: SizingInput) -> FloatArray:
     present = s.draws[THERMAL_STORAGE].present
-    persons = s.outcome.population.occupancy.occupants.astype(np.float64)
-    return size_thermal_storage(present, s.sizes[HEAT_PUMP], persons, rule=s.settings.thermal_storage)
+    return size_thermal_storage(present, s.sizes[HEAT_PUMP], _hot_water(s).storage_litres,
+                                rule=s.settings.thermal_storage,
+                                blocking_hours_per_day=s.settings.heat_pump.blocking_hours_per_day)
+
+
+def _hot_water(s: SizingInput) -> HotWaterDemand:
+    households = s.outcome.population.households
+    return hot_water_demand(households.persons, households.building_index, len(s.outcome.buildings))
 
 
 def _balcony_pv_kwp(s: SizingInput) -> FloatArray:

@@ -15,7 +15,7 @@ from objecttypegenerator.adapters.parameter_files import (
 )
 from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
 from objecttypegenerator.domain.heat_load import Ventilation
-from objecttypegenerator.domain.sizing import Uniform
+from objecttypegenerator.domain.sizing import BufferStorageRule, Uniform
 from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
@@ -116,8 +116,12 @@ def test_run_configuration_reads_the_pv_fallback():
 def test_run_configuration_reads_the_heat_pump_sizing():
     configuration = load_run_configuration(CONFIG)
 
-    assert configuration.settings.sizing.heat_pump.ventilation == Ventilation(air_change_per_hour=0.6,
-                                                                              room_height_m=2.5)
+    assert configuration.settings.sizing.heat_pump.ventilation == Ventilation(
+        air_change_per_hour=0.5, airtight_air_change_per_hour=0.25, airtight_from_year=1995,
+        leaky_air_change_per_hour=1.0, leaky_before_year=1977, room_height_m=2.5)
+    assert configuration.settings.sizing.heat_pump.blocking_hours_per_day == 0
+    assert configuration.settings.sizing.thermal_storage == BufferStorageRule(
+        litres_per_kw=20, litres_per_kw_and_blocking_hour=35)
     assert configuration.heat_loss_schema == "ro_heat"
 
 

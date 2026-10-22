@@ -49,7 +49,8 @@ def connect_to_infdb(database: DatabaseSettings | None) -> sqlalchemy.Engine:
 
 class InfdbBuildingSource:
     """``BuildingSource`` reading ``basedata.buildings``, the 100 m Zensus cell values and, where the InfDB tool
-    ro-heat has run, the transmission heat loss of each building (``<heat_loss_schema>.buildings_rc``)."""
+    ro-heat has run, the transmission heat loss and window replacement year of each building
+    (``<heat_loss_schema>.buildings_rc`` and ``buildings_refurbished_status``)."""
 
     def __init__(self, engine: sqlalchemy.Engine, *, input_schema: str, heat_loss_schema: str = "ro_heat",
                  opendata_schema: str = "opendata") -> None:
@@ -67,7 +68,8 @@ class InfdbBuildingSource:
         return pd.read_sql(text(query), self._engine)["gemeindeschluessel"].astype(str).tolist()
 
     def load(self, ags: str) -> pd.DataFrame:
-        """Buildings of ``ags``; without ro-heat results the column ``transmission_heat_loss_w_per_k`` is missing."""
+        """Buildings of ``ags``; without ro-heat results the columns ``transmission_heat_loss_w_per_k`` and
+        ``window_replacement_year`` are missing."""
         parameters = {"ags": validated_ags(ags)}
         buildings = pd.read_sql(text(self._buildings_query), self._engine, params=parameters)
         if not self._has_heat_losses():

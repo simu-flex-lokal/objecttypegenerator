@@ -7,8 +7,8 @@
 | T   | Technologien verteilen (generisch, 3–8)?       | abgeschlossen, implementiert (inkl. E3)    |
 | 3   | PV verteilen und dimensionieren?               | abgeschlossen, implementiert               |
 | 4   | Batteriespeicher verteilen und dimensionieren? | abgeschlossen, implementiert               |
-| 5   | Wärmepumpen verteilen und dimensionieren?      | implementiert (H_T aus ro-heat), $\theta_i$ und Sanierung offen |
-| 6   | Wärmespeicher verteilen und dimensionieren?    | Verteilung implementiert, Größe Platzhalter |
+| 5   | Wärmepumpen verteilen und dimensionieren?      | implementiert (DIN EN 12831-1 §8 + DIN/TS 12831-1, VDI 4645, H_T aus ro-heat), Abweichungen in H_T und $\theta_e$ offen |
+| 6   | Wärmespeicher verteilen und dimensionieren?    | implementiert (VDI 4645)                   |
 | 7   | E-Autos verteilen?                             | Zwischenlösung (Methodik T) implementiert  |
 | 8   | Balkonkraftwerke verteilen und dimensionieren? | Zwischenlösung (Methodik T, E3) implementiert |
 
@@ -261,8 +261,12 @@ Dadurch variiert die Speichergröße nicht nur mit der PV-Leistung, sondern auch
 - **D1 – KfW-Energiewendebarometer 2025, Bericht, Grafik 5.5:** Anteil Haushalte mit Wärmepumpe als primärer Heizquelle nach Baujahr: bis 1978 3 %, 1979–1994 3 %, 1995–2001 5 %, 2002–2025 33 % → Rand $p_{t,a}$ für Erweiterung E2.
 - **D2 – InfDB `basedata.buildings`:** `construction_year` → Baualtersklasse $a$ (E2); `households` → Anzahl Haushalte; `centroid` → Standort.
 - **D3 – Zensus 2022, Ø-Wohnfläche je Wohnung im 100-m-Gitter** (InfDB `wohnflaeche_wohnung`): beheizte Fläche $A_{\text{ref}}$ des Gebäudes (Lüftung).
-- **D4 – InfDB-Tool ro-heat, `ro_heat.buildings_rc`:** Transmissionswärmeverlust $H_{\text{T}} = \sum_j U_j A_j = 1/$`resistance` je Gebäude. ro-heat legt TABULA-Konstruktionen (`opendata.tabula_*`) auf die eigenen Hüllflächen des Gebäudes (`basedata.building_surface_area`; Fenster 0,2 m² je m² beheizter Fläche) und simuliert die Sanierung je Bauteil.
-- **D5 – DIN EN 12831, Norm-Außentemperaturen** von 519 Referenzorten, übernommen aus tsib (MIT-Lizenz; `data/din_en_12831/design_temperatures.csv`). Von tsib werden nur diese Tabelle und die Formel übernommen, nicht das Paket.
+- **D4 – InfDB-Tool ro-heat, `ro_heat.buildings_rc`:** Transmissionswärmeverlust $H_{\text{T}} = \sum_j U_j A_j = 1/$`resistance` je Gebäude. ro-heat legt TABULA-Konstruktionen (`opendata.tabula_*`) auf die eigenen Hüllflächen des Gebäudes (`basedata.building_surface_area`; Fenster 0,2 m² je m² beheizter Fläche) und simuliert die Sanierung je Bauteil. Aus `ro_heat.buildings_refurbished_status` kommt das Jahr des letzten Fenstertauschs (`window`, nur wenn später als ro-heats Baujahr) für die Luftdichtheit.
+- **D5 – DIN EN 12831, Norm-Außentemperaturen** von 519 Referenzorten, übernommen aus tsib (MIT-Lizenz; `data/din_en_12831/design_temperatures.csv`). Von tsib wird nur diese Tabelle übernommen, nicht das Paket.
+- **D6 – DIN EN 12831-1, Abschnitt 8 (vereinfachtes Verfahren für das Gebäude) und Anhang B:** Formel (Gleichungen 54–56), Luftwechsel (Tabelle B.12), Norm-Innentemperatur (Tabelle B.14), Bemessung des Wärmeerzeugers (Abschnitt 9.3).
+- **D7 – DIN/TS 12831-1:2020-04, nationale Ergänzung:** bestätigt für Abschnitt 8 die Werte aus Anhang B: Luftwechsel (Tabelle 27: „dichte Fenster, üblich bei Baujahren ab 1995“ 0,25 1/h, „mittlere Dichtheit, üblich bei Baujahren von 1977 bis 1994“ 0,5 1/h, „offensichtliche Undichtigkeiten, häufig bei Baujahren vor 1977“ 1 1/h), $\Delta U_{\text{TB}}$ = 0,1 W/(m² K) (5.3), $f_x$ (Tabelle 26), $\theta_{\text{int}}$ = 20 °C für Wohn- und Schlafräume (Tabelle 32), Fensterfläche pauschal 20 % der Wohnfläche (Tabelle 25). Die Auslegungsaußentemperaturen je Postleitzahl (6.3.1, DWD 1995–2012) stehen in einem elektronischen Anhang, der nicht vorliegt.
+- **D8 – VDI 4645:2023-04, Heizungsanlagen mit Wärmepumpen:** Leistung der Wärmepumpe aus Heizlast, Trinkwassererwärmung und Sperrzeiten (8.6, Gleichung 5), Trinkwasserbedarf und -speicher (9.5, Anhänge J und K), Pufferspeicher (8.8.4). Nennt für die erste Festlegung der Leistung die Hüllflächenheizlast nach DIN/TS 12831-1 (8.2).
+- Ebenfalls geprüft, nicht verwendet: DIN EN 12831-3:2017-09 (Trinkwasser) verlangt minütliche Zapfprofile und Speicherkennlinien (Summenlinienverfahren); ihre Vorgabewerte für Wohngebäude (Anhang B) sind nicht auf Deutschland angepasst. DIN 4708-2:1994-04 bemisst den Speicher über die Leistungskennzahl $N_L$ der Hersteller, die es für Wärmepumpen-Vorlauftemperaturen laut VDI 4645 (9.5.1.1) kaum gibt.
 
 **Verteilung**
 
@@ -274,60 +278,74 @@ Offen: Die Baualtersklassen von InfDB und Zensus (u. a. 1979–1990, 1991–2000
 
 **Dimensionierung**
 
-Die Wärmepumpe wird auf die Norm-Heizlast des Gebäudes nach DIN EN 12831 ausgelegt. Die Formel folgt tsibs `calcDesignHeatLoad`; übernommen werden nur die Formel und die Tabelle der Norm-Außentemperaturen (D5), nicht das Paket. Die Dimensionierung hängt nicht vom Haustyp ab.
+Die Leistung der Wärmepumpe folgt VDI 4645, Gleichung 5 (D8): Am Auslegungstag liefert sie die Wärme für Raumheizung und Trinkwasser außerhalb der Sperrzeiten des Energieversorgers. Grundlage ist die Norm-Heizlast des Gebäudes $\Phi_{\text{HL,build}}$ nach DIN EN 12831-1 (D6) mit den deutschen Vorgaben der DIN/TS 12831-1 (D7). Verwendet wird das vereinfachte Verfahren für das Gebäude (Abschnitt 8, „Hüllflächenheizlast“), das die Norm für den Austausch des Wärmeerzeugers in bestehenden Gebäuden vorsieht; für das Standardverfahren (Abschnitt 6) fehlen raumweise Daten. DIN EN 12831-1, 9.3 setzt die Leistung nur dann gleich der Heizlast, wenn keine bedeutende Trinkwassererwärmung anfällt; hier erwärmt die Wärmepumpe auch das Trinkwasser, daher der Zuschlag nach VDI 4645. Aufheizleistung $\Phi_{\text{hu}}$ und Wärmegewinne $\Phi_{\text{gain}}$ enthält Abschnitt 8 nicht. Die Dimensionierung hängt nicht vom Haustyp ab.
 
 $$
-P_{\text{WP}} = \Phi_{\text{HL}} = \big(H_{\text{T}} + H_{\text{V}}\big)(\theta_i - \theta_e), \qquad H_{\text{V}} = \rho c_p \cdot n \cdot A_{\text{ref}} \cdot h_{\text{Raum}}.
+P_{\text{WP}} = \frac{24\,\text{h} \cdot \Phi_{\text{HL,build}} + Q_{\text{TW}}}{24\,\text{h} - t_{\text{Sperr}}}, \qquad \Phi_{\text{HL,build}} = \big(H_{\text{T}} + H_{\text{V}}\big)(\theta_{\text{int}} - \theta_e), \qquad H_{\text{V}} = \rho c_p \cdot n_{\text{build}} \cdot A_{\text{ref}} \cdot h_{\text{Raum}}.
 $$
 
 - **Transmission:** $H_{\text{T}} = \sum_j U_j A_j$ aus ro-heat (D4). Die Flächen $A_j$ sind die Hüllflächen des Gebäudes selbst, kein skaliertes Typgebäude.
-- **Lüftung:** $H_{\text{V}}$ aus Luftwechsel $n$, beheizter Fläche $A_{\text{ref}} = $ `households` × Ø-Wohnfläche der 100-m-Zelle (D3) und Raumhöhe $h_{\text{Raum}}$.
+- **Lüftung:** $H_{\text{V}}$ aus Luftwechsel $n_{\text{build}}$ (Tabelle B.12, Baujahr und Fenstertausch als Merkmale der Luftdichtheit), beheizter Fläche $A_{\text{ref}} = $ `households` × Ø-Wohnfläche der 100-m-Zelle (D3) und Raumhöhe $h_{\text{Raum}}$.
 - **Standort:** $\theta_e$ ist die Norm-Außentemperatur des nächstgelegenen Referenzorts (D5) zum Gebäudemittelpunkt.
-
-Warmwasser ist in $\Phi_{\text{HL}}$ nicht enthalten.
+- **Trinkwasser** $Q_{\text{TW}}$ (Wärme je Tag, VDI 4645, 9.5): Gebäude mit höchstens 2 Haushalten und 10 Personen nach dem vereinfachten Verfahren (9.5.2, nur für Ein- und Zweifamilienhäuser zulässig): 25 l bei 60 °C ≈ 1,45 kWh je Person und Tag, verdoppelt für Speicher- und Verteilverluste und Lastprofile. Größere Gebäude nach dem ausführlichen Verfahren (9.5.1) mit einem Zapfprofil je Haushalt aus Anhang J: J2 (Einzelperson, 2,1 kWh) für 1 Person, sonst J3 (Familie mit Duschen, 5,845 kWh) wie im Beispiel des Anhangs K, plus 1 kWh Leitungsverluste je Wohnung und Tag. Haushalte und Personen aus Abschnitt 1. Die Haushaltszahl entscheidet, nicht der InfDB-`building_type`, weil die InfDB Zweifamilienhäuser als MFH führt.
+- **Sperrzeiten** $t_{\text{Sperr}}$: 0 h. Seit 2024 dürfen Netzbetreiber steuerbare Wärmepumpen nach §14a EnWG nur auf 4,2 kW drosseln, nicht abschalten; bei älteren Wärmepumpentarifen mit Sperrzeiten ist deren Tagessumme einzusetzen.
 
 | Größe | Wert | Quelle | Konfiguration |
 | --- | --- | --- | --- |
 | $H_{\text{T}}$ | je Gebäude (W/K) | ro-heat, `ro_heat.buildings_rc`: $1/$`resistance` (D4) | `data.input.heat_loss_schema` |
-| $\rho c_p$ | 1,2 kg/m³ · 1006 J/(kg K) | Luft, wie tsib | Konstante |
-| $n$ | 0,6 1/h | TABULA Deutschland: Nutzung 0,4 + Infiltration 0,2 (in allen deutschen Typgebäuden, außer 2002–2009: 0,1) | `sizing.heat_pump.ventilation.air_change_per_hour` |
+| $\rho c_p$ | 0,34 Wh/(m³ K) | DIN EN 12831-1, Gleichung 56 (D6) | Konstante |
+| $n_{\text{build}}$ | 0,25 1/h ab Baujahr 1995 oder Fenstertausch ab 1995; sonst 1,0 1/h vor 1977, 0,5 1/h 1977–1994 | DIN/TS 12831-1, Tabelle 27 (D7) beschreibt die Klassen über dichte Fenster und nennt die Baujahre als üblich. Tabelle B.12 (D6) nennt als Merkmale: $n_{50} \le 3$ 1/h „Baujahr ≥ 1995“ oder „Gebäude mit dichten Fenstern“, $3 < n_{50} \le 6$ 1/h „Baujahr < 1995“, $n_{50} > 6$ 1/h „Baujahr < 1977“ oder „offensichtliche Undichtheiten“. Fenster ab 1995 gelten als dicht (wie das Baujahr). Baujahr aus der Verteilung (E2), Fenstertausch aus ro-heat (D4) | `sizing.heat_pump.ventilation.*` |
 | $h_{\text{Raum}}$ | 2,5 m | TABULA | `sizing.heat_pump.ventilation.room_height_m` |
 | $A_{\text{ref}}$ | `households` × Ø-Wohnfläche | Zensus 100-m-Gitter (D3); Zellen ohne Wert: haushaltsgewichtetes Mittel der übrigen Gebäude der Gemeinde (Reichshof: 11 % der Gebäude) | – |
 | $\theta_e$ | −20 … −10 °C | DIN EN 12831 Beiblatt 1, nächster von 519 Referenzorten (D5) | `run.design_temperatures` |
-| $\theta_i$ | 20 °C | offen (siehe unten) | `sizing.heat_pump.indoor_temperature_c` |
+| $\theta_{\text{int}}$ | 20 °C | Tabelle B.14, Wohnraum; in Abschnitt 8 ein Wert für das ganze Gebäude (D6); DIN/TS 12831-1, Tabelle 32 (D7) | `sizing.heat_pump.indoor_temperature_c` |
+| $Q_{\text{TW}}$ | bis 2 Haushalte und 10 Personen: 2 · 1,45 kWh je Person; sonst je Haushalt 2,1 kWh (1 Person) bzw. 5,845 kWh + 1 kWh Leitungsverluste | VDI 4645, 9.5.2 bzw. 9.5.1 und Anhang J (D8) | Konstanten in `domain/hot_water.py` |
+| $t_{\text{Sperr}}$ | 0 h/Tag | VDI 4645, Gleichung 5 (D8); §14a EnWG | `sizing.heat_pump.blocking_hours_per_day` |
 
 **Ablauf in der InfDB**
 
 1. InfDB-Import und `infdb-basedata-buildings`: Gebäude, Hüllflächen (`basedata.building_surface_area`) und TABULA-Tabellen (`opendata.tabula_*`).
-2. ro-heat je Gemeinde: `bash tools/tools.sh -t ro-heat <AGS>` (in infdb-pylovo) schreibt `ro_heat.buildings_rc`.
-3. ObjectTypeGenerator: `objecttypegenerator run --ags <AGS>` liest $H_{\text{T}}$ zusätzlich zu den Gebäuden (`sql/select_transmission_heat_losses.sql`).
+2. ro-heat je Gemeinde: `bash tools/tools.sh -t ro-heat <AGS>` (in infdb-pylovo) schreibt `ro_heat.buildings_rc` und `ro_heat.buildings_refurbished_status`.
+3. ObjectTypeGenerator: `objecttypegenerator run --ags <AGS>` liest $H_{\text{T}}$ und das Fenstertauschjahr zusätzlich zu den Gebäuden (`sql/select_transmission_heat_losses.sql`).
 
-Fehlt Schritt 2, werden Wärmepumpen verteilt, aber nicht dimensioniert (auch kein Wärmespeichervolumen). Die Anzahl steht in den Diagnosen (`unsized_heat_pumps`), und der Lauf gibt eine Warnung aus. Ohne InfDB wird $H_{\text{T}}$ als Eingabespalte `transmission_heat_loss_w_per_k` übergeben.
+Fehlt Schritt 2, werden Wärmepumpen verteilt, aber nicht dimensioniert (auch kein Wärmespeichervolumen). Die Anzahl steht in den Diagnosen (`unsized_heat_pumps`), und der Lauf gibt eine Warnung aus. Ohne InfDB wird $H_{\text{T}}$ als Eingabespalte `transmission_heat_loss_w_per_k` übergeben, das Fenstertauschjahr optional als `window_replacement_year` (fehlt es, zählt nur das Baujahr).
 
-*Umsetzung:* Formel, Lüftung, $\theta_e$-Suche und $A_{\text{ref}}$ in `domain/heat_load.py`; Aufruf in `application/technology_sizing.py`; $H_{\text{T}}$ liest `adapters/infdb.py`; die Tabelle der Norm-Außentemperaturen liegt in `data/din_en_12831/design_temperatures.csv`.
+*Umsetzung:* Formel, Lüftung, $\theta_e$-Suche und $A_{\text{ref}}$ in `domain/heat_load.py`; Trinkwasser in `domain/hot_water.py`; Gleichung 5 in `domain/sizing.py` (`size_heat_pump`); Aufruf in `application/technology_sizing.py`; $H_{\text{T}}$ liest `adapters/infdb.py`; die Tabelle der Norm-Außentemperaturen liegt in `data/din_en_12831/design_temperatures.csv`.
 
 **Entscheidung 20.10.2026 – tsib als Paket entfernt.** Bis dahin wurde tsib aufgerufen: Typgebäude nach `building_type` und Baujahr, dessen Flächen auf $A_{\text{ref}}$ skaliert. Das koppelte die Größe an den Haustyp, und die Skalierung ist für kleine Gebäude falsch. tsib behält die Geschosszahl und verkleinert Dach und Boden nur mit dem Faktor $1 + (\text{Verhältnis} - 1)/\text{Geschosse}$. Das MFH-Typgebäude der neueren Baujahre (1.305 m², 5 Geschosse, 17 Wohnungen) bekam bei 200 m² Wohnfläche 267 m² Dach und 267 m² Boden: 22,5 kW bzw. 112 W/m², das EFH-Typgebäude bei gleicher Fläche 9,0 kW bzw. 45 W/m². Weil die InfDB Zweifamilienhäuser als MFH führt, traf das in Reichshof vor allem Gebäude mit 2 Haushalten.
 
-**Plausibilisierung Reichshof** (InfDB develop, 20.10.2026; dieselben 677 Gebäude mit Wärmepumpe):
+**Entscheidung 22.10.2026 – DIN EN 12831-1 §8.** Luftwechsel nach Tabelle B.12 statt TABULA (0,6 1/h), $\rho c_p$ nach Gleichung 56 statt 1,2 · 1006 J/(m³ K); $\theta_{\text{int}} = 20$ °C ist damit belegt. $H_{\text{T}}$ bleibt unverändert (siehe offene Punkte).
 
-| Wärmepumpenleistung | tsib (bis 20.10.2026) | $H_{\text{T}}$ aus ro-heat |
-| --- | --- | --- |
-| alle, Median (P10 / P90) | 6,5 kW (5,4 / 22,6) | 8,2 kW (5,4 / 16,3) |
-| Haustyp EFH/ZFH (585) | 6,1 kW | 7,7 kW |
-| Haustyp MFH (92) | 24,1 kW | 13,4 kW |
-| davon 2 Haushalte (73) | 23,6 kW | 12,3 kW |
-| je Haushalt nach Baujahr | – | bis 1978 10,0 kW, 1979–1994 9,4 kW, 1995–2001 7,4 kW, ab 2002 6,5 kW |
-| Wärmespeicher, Median | 282 l | 341 l |
+**Entscheidung 22.10.2026 – Tabelle B.12 vollständig.** Nach Prüfung am Normtext (DIN EN 12831-1:2017-09, S. 76) ist „Baujahr < 1977“ ein Merkmal der Klasse $n_{50} > 6$ 1/h (1,0 1/h) und „Gebäude mit dichten Fenstern“ eines der Klasse $n_{50} \le 3$ 1/h. Beide werden jetzt verwendet; vorher galten alle Gebäude vor 1995 als 0,5 1/h. Fenstertausch geht vor Baujahr, weil die Norm beide Merkmale der dichten Klasse gleichstellt.
+
+**Entscheidung 22.10.2026 – DIN/TS 12831-1 und VDI 4645.** Die nationale Ergänzung (D7) ändert an Abschnitt 8 nichts; sie stützt den Fenstertausch als Merkmal (Tabelle 27). Die Leistung der Wärmepumpe enthält jetzt nach VDI 4645 (D8) die Trinkwassererwärmung und die Sperrzeiten; vorher war $P_{\text{WP}} = \Phi_{\text{HL,build}}$. Der Wärmespeicher folgt VDI 4645 statt des Platzhalters (Abschnitt 6).
+
+**Plausibilisierung Reichshof** (InfDB develop; dieselben 677 Gebäude mit Wärmepumpe):
+
+| Wärmepumpenleistung | tsib (bis 20.10.2026) | ro-heat, $n$ = 0,6 (bis 22.10.2026) | ro-heat, §8, B.12 nur 1995 | ro-heat, §8, B.12 vollständig | + VDI 4645 (22.10.2026) |
+| --- | --- | --- | --- | --- | --- |
+| alle, Median (P10 / P90) | 6,5 kW (5,4 / 22,6) | 8,2 kW (5,4 / 16,3) | 7,2 kW (4,3 / 15,9) | 7,0 kW (4,2 / 14,7) | 7,3 kW (4,5 / 15,2) |
+| Haustyp EFH/ZFH (585) | 6,1 kW | 7,7 kW | 6,6 kW | 6,5 kW | 6,8 kW |
+| Haustyp MFH (92) | 24,1 kW | 13,4 kW | 11,6 kW | 10,8 kW | 11,3 kW |
+| davon 2 Haushalte (73) | 23,6 kW | 12,3 kW | 10,8 kW | 10,2 kW | 10,9 kW |
+| je Haushalt nach Baujahr | – | bis 1978 10,0 kW, 1979–1994 9,4 kW, 1995–2001 7,4 kW, ab 2002 6,5 kW | bis 1978 9,7 kW, 1979–1994 9,1 kW, 1995–2001 6,2 kW, ab 2002 5,3 kW | bis 1978 9,6 kW, 1979–1994 8,5 kW, 1995–2001 6,2 kW, ab 2002 5,3 kW | bis 1978 9,8 kW, 1979–1994 8,7 kW, 1995–2001 6,5 kW, ab 2002 5,6 kW |
+| Wärmespeicher, Median | 282 l | 341 l | 317 l | 311 l | 279 l (VDI 4645, Abschnitt 6) |
+
+Luftwechsel der 677 Gebäude mit B.12 vollständig: 93 % 0,25 1/h, 3 % 0,5 1/h, 4 % 1,0 1/h. Ohne Fenstertausch (nur Baujahr) wären es 61 % / 8 % / 31 %, Median 7,3 kW (4,3 / 17,5), je Haushalt bis 1978 11,4 kW.
 
 Zum Vergleich: ro-heats eigene Höchstlast `pmax` (stündliches Wetter 2023, ohne Lüftung) liegt für dieselben Gebäude im Median bei 5,2 kW. Der Unterschied kommt aus der Lüftung und der kälteren Norm-Außentemperatur.
 
 Offen:
 
-- $\theta_i$: tsib setzt 22,917 °C fest, verwendet werden 20 °C; DIN EN 12831 liegt nicht vor.
+- **$H_{\text{T}}$ weicht von Abschnitt 8 ab** (Gleichung 55: $\sum_k A_k (U_k + \Delta U_{\text{TB}}) f_{x,k}$). ro-heat rechnet ohne Wärmebrückenzuschlag (§8: $\Delta U_{\text{TB}}$ = 0,1 W/(m² K), in Reichshof im Median +19 % auf $H_{\text{T}}$), mit $f_x = 1$ auch für den Boden (§8: 0,3 zum Erdreich, 0,5 zu unbeheizten Räumen) und multipliziert die Hüllflächen mit `Heated_Area_Ratio` = 0,8 (§8: keine Kürzung, +25 %). Die Effekte gehen in verschiedene Richtungen; die Bodenkorrektur lässt sich hier nicht nachrechnen, weil ro-heat nur die Summe $1/R$ speichert, nicht $U \cdot A$ je Bauteil (die Flächen stehen in `ro_heat.buildings_refurbished_status`). Lösung: ro-heat schreibt $U \cdot A$ je Bauteil, oder ro-heat rechnet selbst nach §8.
+- **$H_{\text{T}}$ und DIN/TS 12831-1:** Die nationale Ergänzung bestätigt $\Delta U_{\text{TB}}$ und $f_x$ (D7). ro-heats Fensterfläche (0,2 m² je m² beheizter Fläche) entspricht der zulässigen Vereinfachung „20 % der Wohnfläche“ (Tabelle 25).
+- **Trinkwasser:** Bereitschaftsverluste des Speichers (Herstellerangabe) und Zirkulation fehlen; VDI 4645 (8.5) nennt bis zum doppelten Energiebedarf mit Zirkulation, die in Mehrfamilienhäusern üblich ist. Das Zapfprofil J3 für Haushalte ab 2 Personen ist eine Annahme nach dem Beispiel in Anhang K.
+- **$\theta_e$:** Die Tabelle (D5) stammt aus DIN EN 12831 Beiblatt 1. Die gültigen Werte stehen im elektronischen Anhang der DIN/TS 12831-1 (D7, Auslegungsaußentemperatur, Jahresmittel und Höhe je Postleitzahl), der nicht vorliegt. Die InfDB hat `postcode` je Gebäude; mit dem Anhang ersetzt eine Suche nach Postleitzahl die Suche nach dem nächsten Referenzort. Die Höhenkorrektur (6.3.2: −0,01 K/m ab 200 m Höhenunterschied) darf im vereinfachten Verfahren entfallen.
+- **Luftvolumen:** DIN/TS 12831-1, 5.1.6 setzt als Nettovolumen 76 % (bis 3 Vollgeschosse) bzw. 80 % des Bruttovolumens $V_e$ an. Aus der InfDB (`floor_area` × `height`) ergäbe das in Reichshof im Median das 2,1-Fache von $A_{\text{ref}} \cdot h_{\text{Raum}}$, weil die Gebäudehöhe Dach und Keller einschließt, die oft nicht beheizt sind. Daher bleibt $A_{\text{ref}} \cdot h_{\text{Raum}}$.
+- **Luftdichtheit:** Baujahr und Fenstertausch ersetzen $n_{50}$. Der Fenstertausch ist von ro-heat simuliert (98,7 % der Gebäude der InfDB-Klasse 1949–1978 haben neue Fenster) und entscheidet in Reichshof über die meisten Altbauten: Mit ihm sinkt die Klasse 1,0 1/h von 31 % auf 4 % der Wärmepumpengebäude. Ob ein Fenstertausch allein $n_{50} \le 3$ 1/h ergibt, legt die Norm nicht fest; sie nennt ihn nur als Merkmal. Welches Jahr „dichte Fenster“ markiert, ist eine Annahme (1995 wie das Baujahr, `airtight_from_year`). Die Klasse „offensichtliche Undichtheiten“ lässt sich aus den Daten nicht erkennen.
 - **Sanierung:** ro-heat simuliert die Sanierung je Bauteil unabhängig davon, ob eine Wärmepumpe gezogen wurde. Die frühere Regel „Wärmepumpe und Baujahr vor 1995 → saniert“ entfällt; eine Wärmepumpe kann daher in einem unsanierten Altbau landen.
 - **Baujahr:** ro-heat zieht sein Baujahr selbst innerhalb der InfDB-Klasse, unabhängig vom Baujahr der Verteilung (E2). Bei Klassen über eine KfW-Grenze (1991–2000, 2001–2010) können beide in verschiedene KfW-Klassen fallen.
 - **U-Werte:** ro-heat wählt die TABULA-Konstruktion je Bauteil nach InfDB-`building_type` (SFH, TH, MFH, AB). Nur die Materialien hängen davon ab, nicht die Flächen.
-- **Vereinfachungen in $H_{\text{T}}$ (ro-heat):** keine Temperatur-Korrekturfaktoren $b_j$ und kein Zuschlag 1,45 für den Boden (beides hatte tsib), keine Wärmebrücken; die Hüllflächen werden mit `Heated_Area_Ratio` = 0,8 multipliziert.
 
 ---
 
@@ -338,7 +356,7 @@ Offen:
 **Datenquellen**
 
 - **D1 – Ergebnis aus Punkt 5:** `waermepumpe_vorhanden`.
-- **D2 – Quelle für die Dimensionierung:** **noch zu beschaffen** (nicht im KfW-Energiewendebarometer enthalten).
+- **D2 – VDI 4645:2023-04** (Abschnitt 5, D8): Pufferspeicher (8.8.4) und Trinkwarmwasserspeicher (9.5).
 
 **Verteilung**
 
@@ -346,9 +364,18 @@ Generische Methodik nach Abschnitt T, Zeile „Wärmespeicher“ in Tabelle T.1,
 
 **Dimensionierung**
 
-Offen. Die Größe des Wärmespeichers steht nicht im KfW-Energiewendebarometer; eine Quelle für die Dimensionierung (D2) muss noch beschafft werden.
+Der Wärmespeicher ist die Summe aus Heizungspuffer und Trinkwarmwasserspeicher nach VDI 4645 (D2):
 
-*Umsetzung (Platzhalter, konfigurierbar):* $V = a \cdot P_{\text{WP}} + b \cdot P_b$. Dabei ist $a = 25$ l/kW Heizungspuffer, $b = 50$ l je Person Trinkwarmwasser und $P_b$ die Personenzahl des Gebäudes (`sizing.thermal_storage`).
+$$
+V = P_{\text{WP}} \cdot (a + b \cdot t_{\text{Sperr}}) + V_{\text{TW}}.
+$$
+
+- **Puffer** (8.8.4, monovalent bis 50 kW): $a = 20$ l/kW für Mindestlaufzeit, Schalthäufigkeit und Abtauung; $b = 35$ l je kW und Stunde Sperrzeit (VDI: 30–40 l), bei $t_{\text{Sperr}} = 0$ ohne Wirkung (`sizing.thermal_storage`).
+- **Trinkwarmwasser** $V_{\text{TW}}$ (9.5, Speicher bei 60 °C, Kaltwasser 10 °C): vereinfachtes Verfahren (bis 2 Haushalte und 10 Personen) 2 · 25 l je Person (Gleichungen 11, 12); sonst das Volumen für die Stunde mit dem größten Bedarf der Zapfprofile (J2: 0,945 kWh, J3: 2,24 kWh je Haushalt; Gleichung 7) plus die Leitungsverluste dieser Stunde (1/24 kWh je Wohnung bei 60 → 55 °C wie in Anhang K; Gleichung 8), mal 1,15 für Durchmischung (Gleichung 9). Gleichung 9 ist in 9.5.1.2.1 mit $V_{\text{DPB}} - V_{\text{Zirk}}$ gedruckt; Anhang K addiert, wie hier.
+
+Ohne Wärmepumpenleistung (kein $H_{\text{T}}$) bleibt auch das Speichervolumen leer.
+
+*Umsetzung:* `domain/hot_water.py` (Trinkwarmwasser), `domain/sizing.py` (`BufferStorageRule`, `size_thermal_storage`).
 
 ---
 

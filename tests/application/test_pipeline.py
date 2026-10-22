@@ -1,9 +1,11 @@
+import numpy as np
 import pandas as pd
 import pytest
 
 from objecttypegenerator.application.pipeline import run_generation
 from objecttypegenerator.application.settings import RunSettings
 from objecttypegenerator.domain.errors import InputValidationError
+from objecttypegenerator.domain.hot_water import hot_water_demand
 from tests.application.synthetic import LARGE_CITY, RURAL, synthetic_buildings, synthetic_reference
 
 SETTINGS = RunSettings()
@@ -58,12 +60,20 @@ def test_sizes_exist_exactly_where_the_technology_is_present(result):
     assert result.buildings["pv_leistung_kwp"].notna().equals(present)
 
 
-def test_heat_pumps_are_sized_by_the_design_heat_load(result):
-    """Per household H_T = 150 W/K and 90 m²; θ_e = −10 °C (Heide): (150 + 45.3) W/K · 30 K = 5.86 kW."""
+def test_heat_pumps_cover_the_design_heat_load_and_hot_water(result):
+    """Per household H_T = 150 W/K and 90 m²; θ_e = −10 °C (Heide): H_V = 0.34 · n · 225 m³, so the heat load is
+    (150 + 76.5) W/K · 30 K = 6.80 kW before 1977 (n = 1), (150 + 38.25) W/K · 30 K = 5.65 kW until 1994
+    (n = 0.5) and (150 + 19.125) W/K · 30 K = 5.07 kW after (n = 0.25). Without blocking hours the daily heat for
+    hot water adds its mean over 24 h."""
     heat_pumps = result.buildings[result.buildings["waermepumpe_vorhanden"]]
+    households = result.households[result.households["building_objectid"].isin(heat_pumps["building_objectid"])]
+    building_index = pd.Index(heat_pumps["building_objectid"]).get_indexer(households["building_objectid"])
 
-    per_household = heat_pumps["waermepumpe_leistung_kw"] / heat_pumps["haushalte"]
-    assert per_household.round(2).eq(5.86).all()
+    hot_water = hot_water_demand(households["personen"].to_numpy(), building_index, len(heat_pumps))
+    heat_load_per_household = np.select([heat_pumps["baujahr"] >= 1995, heat_pumps["baujahr"] >= 1977],
+                                        [5.07375, 5.6475], 6.795)
+    expected = heat_load_per_household * heat_pumps["haushalte"] + hot_water.daily_kwh / 24
+    np.testing.assert_allclose(heat_pumps["waermepumpe_leistung_kw"], expected)
 
 
 def test_object_type_combines_building_and_household_technologies(result):

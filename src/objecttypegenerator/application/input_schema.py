@@ -4,8 +4,9 @@ Required columns (InfDB ``basedata.buildings`` names; latitude/longitude in WGS8
 ``objectid, gemeindeschluessel, building_type, occupants, households, construction_year, latitude, longitude``.
 Optional columns: ``mean_household_size_cell`` and ``mean_dwelling_area_m2`` (values of the building's 100 m
 Zensus cell) and ``transmission_heat_loss_w_per_k`` (H_T = Σ U·A of the envelope, e.g. from the InfDB tool
-ro-heat; heat pumps stay unsized without it). Rows without ``building_type`` are non-residential and skipped.
-Residential rows without occupants (missing or 0) are uninhabited and skipped as well: InfDB leaves
+ro-heat; heat pumps stay unsized without it) and ``window_replacement_year`` (year the windows were last replaced,
+empty if never; airtightness of the heat-load ventilation). Rows without ``building_type`` are non-residential and
+skipped. Residential rows without occupants (missing or 0) are uninhabited and skipped as well: InfDB leaves
 ``occupants`` empty for buildings whose centroid lies in no 100 m Zensus cell.
 """
 
@@ -21,7 +22,8 @@ from objecttypegenerator.domain.errors import InputValidationError
 
 REQUIRED_COLUMNS = ("objectid", "gemeindeschluessel", "building_type", "occupants", "households",
                     "construction_year", "latitude", "longitude")
-OPTIONAL_COLUMNS = ("mean_household_size_cell", "mean_dwelling_area_m2", "transmission_heat_loss_w_per_k")
+OPTIONAL_COLUMNS = ("mean_household_size_cell", "mean_dwelling_area_m2", "transmission_heat_loss_w_per_k",
+                    "window_replacement_year")
 AGS_PATTERN = r"\d{8}"
 
 
@@ -40,6 +42,7 @@ class BuildingInputs:
     mean_household_size_cell: FloatArray
     mean_dwelling_area_m2: FloatArray
     transmission_heat_loss_w_per_k: FloatArray
+    window_replacement_year: FloatArray
 
     def __len__(self) -> int:
         return len(self.objectid)
@@ -113,6 +116,7 @@ def _inputs(ags: str, frame: pd.DataFrame) -> BuildingInputs:
         mean_household_size_cell=_optional_numbers(frame, "mean_household_size_cell"),
         mean_dwelling_area_m2=_optional_numbers(frame, "mean_dwelling_area_m2"),
         transmission_heat_loss_w_per_k=_optional_numbers(frame, "transmission_heat_loss_w_per_k"),
+        window_replacement_year=_optional_numbers(frame, "window_replacement_year"),
     )
 
 
