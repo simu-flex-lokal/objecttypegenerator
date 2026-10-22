@@ -26,6 +26,9 @@ dev = [
     "pandas-stubs",
     "types-PyYAML",
 ]
+docs = [
+    "zensical>=0.0.71",
+]
 
 [build-system]
 requires = ["hatchling"]

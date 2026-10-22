@@ -1,0 +1,102 @@
+# Data sources
+
+| Data set | Content used | Resolution | Used for | Licence |
+| --- | --- | --- | --- | --- |
+| [InfDB buildings](#infdb) | building type, occupants, households, construction year class, location | building | input | see InfDB |
+| [Zensus 2022 grid](#zensus-2022-grid) | mean household size, mean dwelling area | 100 m cell | households, heated area | dl-de/by-2-0 |
+| [Zensus 2022 tables](#zensus-2022-tables) | household sizes, owner-occupancy rates, construction forms | municipality | households, tenure, weights, municipality types | dl-de/by-2-0 |
+| [KfW-Energiewendebarometer](#kfw-energiewendebarometer) | shares of households with each technology | Germany, by group | technology distribution | © KfW |
+| [Marktstammdatenregister](#marktstammdatenregister) | power of PV and plug-in units, capacity of batteries | unit | sizing of PV, battery, balcony PV | dl-de/by-2-0 |
+| [ro-heat](#ro-heat) | transmission heat loss, window replacement year | building | heat pump sizing | see InfDB |
+| [Design outdoor temperatures](#design-outdoor-temperatures) | design outdoor temperature of 519 locations | reference location | heat pump sizing | MIT (tsib) |
+| [Standards and guidelines](#standards-and-guidelines) | calculation procedures and default values | – | heat pump and thermal storage sizing | © DIN / VDI |
+
+## InfDB
+
+The InfDB is the PostgreSQL/PostGIS database the tool reads its buildings from ([InfDB](references.md#infdb)). One
+row per building (table `basedata.buildings`), derived from LoD2 building models. Apart from geometry and address,
+all attributes are **estimates** of the InfDB, not observations:
+
+- `occupants`: the inhabitants of each 100 m Zensus grid cell, distributed to its buildings in proportion to their
+  volume;
+- `households`: occupants divided by the mean household size of the cell, at least 1;
+- `building_type`: `SFH`, `TH`, `MFH`, `AB`, matched with the Zensus grid. Free-standing two-family houses and
+  semi-detached two-family houses are classified as `MFH`;
+- `construction_year`: a construction year class drawn from the distribution of the grid cell.
+
+The mean household size and the mean dwelling area of the cell containing the building centroid are joined from the
+Zensus grid data in the InfDB.
+
+## Zensus 2022 grid
+
+Results of the Zensus 2022 (reference date 15 May 2022) on the 100 m grid
+([Zensus 2022](references.md#zensus-2022)), as provided in the InfDB: mean household size
+(`durchschnhhgroesse`) and mean area per dwelling (`durchschnflaechejewohn`).
+
+## Zensus 2022 tables
+
+Tables of the Zensus database for all municipalities ([Zensus 2022](references.md#zensus-2022)), shipped in
+`additional-information/` as CSV:
+
+| Table | Content | Used for |
+| --- | --- | --- |
+| 5000H-2002 | private households by household size (1 … 6+) and number of dwellings in the building (1, 2, 3–6, 7–12, 13+) | [household sizes](methodology/households.md), weights \(N_{g,r}\), [municipality types](methodology/technology-distribution.md#municipality-type) |
+| 4000W-0016 | owner-occupancy rate of dwellings by building type and size | [tenure](methodology/tenure.md), weights \(N_{g,r}\) |
+| 3000G-1009 | buildings with living space by construction form (detached, semi-detached, terraced, …) | weights of the tenure average |
+
+Values marked "–" (none), "( )" (uncertain) or "." (suppressed) are handled as described on the pages that use them.
+
+## KfW-Energiewendebarometer
+
+Annual representative telephone survey of about 4,000 private households in Germany by KfW Research. The 2025 wave
+(survey December 2024 to March 2025) is used:
+
+- **Table volume** ([KfW 2025b](references.md#kfw-2025-tables)), Tab. 4: shares of households with rooftop PV,
+  battery, heat pump as main heating and electric vehicle, by house type × tenure and by municipality type; Tab. 2:
+  target distribution of households by construction period.
+- **Report** ([KfW 2025a](references.md#kfw-2025-report)), Fig. 4.1 and 4.2: balcony PV by housing situation and
+  settlement density; Fig. 5.5: heat pumps by construction period.
+
+The values are in `src/objecttypegenerator/data/kfw/kfw_2025.yaml`, each with its table or figure.
+
+## Marktstammdatenregister
+
+The Marktstammdatenregister (MaStR) of the Bundesnetzagentur registers all electricity generation and storage units
+in Germany ([MaStR](references.md#mastr)). Its bulk export is downloaded with
+[open-mastr](references.md#open-mastr) (`objecttypegenerator download-mastr`); `objecttypegenerator derive-mastr`
+derives the size distributions described on the pages of [PV](technologies/pv.md#sizing),
+[battery](technologies/battery.md#sizing) and [balcony PV](technologies/balcony-pv.md#sizing). The MaStR is not part
+of the InfDB.
+
+## ro-heat
+
+ro-heat is a tool of the InfDB that builds a thermal model of every building
+([ro-heat](references.md#ro-heat)). It assigns TABULA constructions ([TABULA](references.md#tabula)) by building
+type and construction year class to the envelope surfaces of the building, assumes a window area of 0.2 m² per m²
+heated area and simulates the refurbishment of walls, roof and windows with normally distributed lifetimes. The
+ObjectTypeGenerator uses
+
+| Table | Column | Used as |
+| --- | --- | --- |
+| `ro_heat.buildings_rc` | `resistance` | transmission heat loss \(H_T = 1/R\) |
+| `ro_heat.buildings_refurbished_status` | `window` | year of the last window replacement, if later than ro-heat's construction year |
+
+## Design outdoor temperatures
+
+Design outdoor temperatures of 519 German reference locations with coordinates, from DIN EN 12831 Beiblatt 1
+([DIN EN 12831 Bbl. 1](references.md#din-en-12831-bbl1)), as compiled in tsib ([tsib](references.md#tsib), MIT
+licence). The file is `src/objecttypegenerator/data/din_en_12831/design_temperatures.csv`; the licence of tsib is
+shipped next to it.
+
+## Standards and guidelines
+
+| Document | Used for |
+| --- | --- |
+| [DIN EN 12831-1:2017-09](references.md#din-en-12831-1) | design heat load, simplified procedure for buildings (section 8, annex B) |
+| [DIN/TS 12831-1:2020-04](references.md#din-ts-12831-1) | German values for the simplified procedure (air change, indoor temperature, thermal bridges) |
+| [VDI 4645:2023-04](references.md#vdi-4645) | heat pump power, domestic hot water, buffer and hot water storage |
+
+DIN EN 12831-3:2017-09 (domestic hot water systems) and DIN 4708-2:1994-04 (heat demand for hot water in residential
+buildings) were consulted but not used: the former requires minute-resolved tapping profiles and storage
+characteristics, the latter sizes the storage by manufacturer performance indices that are rarely available for heat
+pump flow temperatures ([References](references.md#further-standards-consulted)).

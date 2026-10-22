@@ -17,3 +17,6 @@ results/
 data/derived/*.csv
 *.log
 .coverage
+
+# Documentation build
+site/

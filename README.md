@@ -5,7 +5,10 @@ gets an *Objekttyp*, i.e. a combination of PV, battery storage, heat pump, therm
 plus sizes. The probabilities are KfW-Energiewendebarometer shares conditioned on house type × tenure,
 Gemeindetyp and Baualtersklasse. They are calibrated by IPF against Zensus 2022 household weights.
 
-The methodology is in [PLANNING.md](PLANNING.md) and the data sources are in [DATENQUELLEN.md](DATENQUELLEN.md).
+**Documentation:** <https://simu-flex-lokal.github.io/objecttypegenerator/> (usage, methodology, one page per
+technology, data sources and references). The sources are in `docs/`; preview them locally with
+`uv run --group docs zensical serve`. The working notes behind the methodology are in [PLANNING.md](PLANNING.md) and
+[DATENQUELLEN.md](DATENQUELLEN.md) (German).
 
 ## Installation
 
