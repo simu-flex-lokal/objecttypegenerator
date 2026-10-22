@@ -333,7 +333,7 @@ InfDB-Tool (`tools/ro-heat`), läuft je Gemeinde: `bash tools/tools.sh -t ro-hea
 | ------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------- |
 | `buildings_rc`                 | `resistance`                               | 1/$H_{\text{T}}$ in K/W ($H_{\text{T}} = \sum U A$ der Hülle, Flächen × 0,8) |
 | `buildings_rc`                 | `capacitance`                              | Wärmekapazität in J/K                                                     |
-| `buildings_refurbished_status` | `construction_year`, `outer_wall`, `rooftop`, `window` | eigenes gezogenes Baujahr, Sanierungsjahr je Bauteil            |
+| `buildings_refurbished_status` | `construction_year`, `outer_wall`, `rooftop`, `window` | eigenes gezogenes Baujahr, Sanierungsjahr je Bauteil (= Baujahr, wenn nie saniert); `window` > Baujahr → `window_replacement_year` |
 | `annual_heating_demand`        | `heating:demand[kWh]`, `pmax`              | Jahresheizwärmebedarf und Höchstlast mit Wetter 2023 (ohne Lüftung)       |
 
 ## 15 DIN EN 12831 – Norm-Außentemperaturen

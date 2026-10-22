@@ -1,7 +1,8 @@
-"""Sizes of the distributed technologies (PLANNING.md, sections 3, 4, 6 and 8; heat pumps: ``heat_load``).
+"""Sizes of the distributed technologies (PLANNING.md, sections 3–6 and 8; heat load: ``heat_load``, hot water:
+``hot_water``).
 
-Sizes are NaN where the technology is absent. Placeholders without an agreed source (thermal storage,
-fallback ratios) are parameters, not constants, so they stay visible in the run configuration.
+Sizes are NaN where the technology is absent. Placeholders without an agreed source (fallback ratios) and planning
+choices of the guidelines are parameters, not constants, so they stay visible in the run configuration.
 """
 
 from dataclasses import dataclass
@@ -49,12 +50,16 @@ class Fixed:
         return np.full(size, self.value)
 
 
-@dataclass(frozen=True)
-class ThermalStorageRule:
-    """Placeholder: heating buffer per kW heat pump plus domestic hot water per person."""
+HOURS_PER_DAY = 24.0
 
-    litres_per_kw: float
-    litres_per_person: float
+
+@dataclass(frozen=True)
+class BufferStorageRule:
+    """Heating buffer after VDI 4645:2023-04, 8.8.4 (monovalent, up to 50 kW): 20 l per kW for run time, switching
+    and defrosting, plus 30 to 40 l per kW and hour of blocking time."""
+
+    litres_per_kw: float = 20.0
+    litres_per_kw_and_blocking_hour: float = 35.0
 
 
 def sized(present: BoolArray, distribution: Distribution, *, rng: np.random.Generator) -> FloatArray:
@@ -85,9 +90,19 @@ def size_battery(
     return pv_kwp * sized(present, ratio, rng=rng)
 
 
-def size_thermal_storage(
-    present: BoolArray, heat_pump_kw: FloatArray, persons: FloatArray, *, rule: ThermalStorageRule
+def size_heat_pump(
+    heat_load_kw: FloatArray, hot_water_kwh_per_day: FloatArray, *, blocking_hours_per_day: float
 ) -> FloatArray:
-    """Storage volume in litres (placeholder rule, see ``ThermalStorageRule``)."""
-    litres = rule.litres_per_kw * heat_pump_kw + rule.litres_per_person * persons
-    return np.where(present, litres, np.nan)
+    """VDI 4645:2023-04, equation 5: the heat of a design day for space heating and hot water, delivered outside the
+    blocking times of the utility."""
+    daily_kwh = HOURS_PER_DAY * heat_load_kw + hot_water_kwh_per_day
+    return daily_kwh / (HOURS_PER_DAY - blocking_hours_per_day)
+
+
+def size_thermal_storage(
+    present: BoolArray, heat_pump_kw: FloatArray, hot_water_litres: FloatArray, *, rule: BufferStorageRule,
+    blocking_hours_per_day: float,
+) -> FloatArray:
+    """Volume in litres of the heating buffer (``BufferStorageRule``) plus the hot water storage."""
+    litres_per_kw = rule.litres_per_kw + rule.litres_per_kw_and_blocking_hour * blocking_hours_per_day
+    return np.where(present, litres_per_kw * heat_pump_kw + hot_water_litres, np.nan)

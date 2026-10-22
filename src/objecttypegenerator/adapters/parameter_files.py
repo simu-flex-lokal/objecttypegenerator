@@ -17,7 +17,7 @@ from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, Hous
 from objecttypegenerator.domain.construction_years import YearBounds
 from objecttypegenerator.domain.errors import ObjectTypeGeneratorError
 from objecttypegenerator.domain.heat_load import DesignTemperatures, Ventilation
-from objecttypegenerator.domain.sizing import Distribution, Fixed, ThermalStorageRule, Uniform
+from objecttypegenerator.domain.sizing import BufferStorageRule, Distribution, Fixed, Uniform
 from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     Dependency,
@@ -196,7 +196,7 @@ def _sizing_settings(entry: Mapping[str, Any]) -> SizingSettings:
                                       default=defaults.battery_kwh_per_kwp),
         balcony_pv_kwp=_optional(entry, "balcony_pv_kwp", _distribution, default=defaults.balcony_pv_kwp),
         heat_pump=_optional(entry, "heat_pump", _heat_pump_sizing, default=defaults.heat_pump),
-        thermal_storage=_optional(entry, "thermal_storage", lambda e: ThermalStorageRule(**e),
+        thermal_storage=_optional(entry, "thermal_storage", lambda e: BufferStorageRule(**e),
                                   default=defaults.thermal_storage),
     )
 
@@ -205,6 +205,7 @@ def _heat_pump_sizing(entry: Mapping[str, Any]) -> HeatPumpSizing:
     defaults = HeatPumpSizing()
     return HeatPumpSizing(
         indoor_temperature_c=float(entry.get("indoor_temperature_c", defaults.indoor_temperature_c)),
+        blocking_hours_per_day=float(entry.get("blocking_hours_per_day", defaults.blocking_hours_per_day)),
         ventilation=_optional(entry, "ventilation", lambda e: Ventilation(**e), default=defaults.ventilation),
     )
 

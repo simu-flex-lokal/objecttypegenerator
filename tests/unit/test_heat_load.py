@@ -13,10 +13,22 @@ LOCATIONS = DesignTemperatures(np.array([50.78, 54.32]), np.array([6.09, 10.12])
 
 
 def test_ventilation_heat_loss_of_100_square_metres():
-    """ρ·c_p · n · A · h = 1.2 · 1006 J/(m³K) · 0.6 1/h · 100 m² · 2.5 m / 3600 s/h ≈ 50.3 W/K."""
-    loss = Ventilation(air_change_per_hour=0.6, room_height_m=2.5).heat_loss_w_per_k(np.array([100.0]))
+    """ρ·c_p · n · A · h = 0.34 Wh/(m³K) · 0.5 1/h · 100 m² · 2.5 m = 42.5 W/K."""
+    loss = Ventilation().heat_loss_w_per_k(np.array([100.0]), np.array([1980]), np.array([np.nan]))
 
-    assert loss[0] == pytest.approx(50.3, abs=0.1)
+    assert loss[0] == pytest.approx(42.5)
+
+
+def test_air_change_follows_the_construction_year_classes_of_table_b12():
+    rates = Ventilation().air_changes_per_hour(np.array([1976, 1977, 1994, 1995, 2020]), np.full(5, np.nan))
+
+    assert rates.tolist() == [1.0, 0.5, 0.5, 0.25, 0.25]
+
+
+def test_windows_replaced_from_1995_on_make_an_old_building_airtight():
+    rates = Ventilation().air_changes_per_hour(np.array([1900, 1900, 1985]), np.array([1994.0, 1995.0, 2010.0]))
+
+    assert rates.tolist() == [1.0, 0.25, 0.25]
 
 
 def test_design_heat_load_is_the_heat_loss_times_the_temperature_difference():

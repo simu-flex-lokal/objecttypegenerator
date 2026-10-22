@@ -38,11 +38,16 @@ objecttypegenerator:
             mfh: {uniform: [5, 20]}
         battery_kwh_per_kwp: {fixed: 1.0} # placeholder; PLANNING.md derives the ratio from MaStR
         balcony_pv_kwp: {fixed: 0.8} # placeholder; 800 W feed-in limit
-        heat_pump: # design heat load after DIN EN 12831 (PLANNING.md, section 5)
-            indoor_temperature_c: 20.0 # open point
-            ventilation: # TABULA Germany: air change 0.4 1/h use + 0.2 1/h infiltration, room height 2.5 m
-                air_change_per_hour: 0.6
-                room_height_m: 2.5
-        thermal_storage: # placeholder rule: V = litres_per_kw * P_WP + litres_per_person * persons
-            litres_per_kw: 25
-            litres_per_person: 50
+        heat_pump: # DIN EN 12831-1 section 8 heat load plus hot water after VDI 4645 (PLANNING.md, section 5)
+            indoor_temperature_c: 20.0 # dwellings, table B.14 / DIN/TS 12831-1 table 32
+            blocking_hours_per_day: 0 # utility blocking times (VDI 4645, equation 5); none under §14a EnWG since 2024
+            ventilation: # air change n_build after table B.12; construction and window year indicate the airtightness
+                air_change_per_hour: 0.5 # 3 < n50 <= 6 1/h: built 1977-1994
+                airtight_air_change_per_hour: 0.25 # n50 <= 3 1/h: built or windows replaced from airtight_from_year on
+                airtight_from_year: 1995
+                leaky_air_change_per_hour: 1.0 # n50 > 6 1/h: built before leaky_before_year
+                leaky_before_year: 1977
+                room_height_m: 2.5 # TABULA
+        thermal_storage: # heating buffer after VDI 4645, 8.8.4, plus hot water storage after VDI 4645, 9.5
+            litres_per_kw: 20 # run time, switching, defrosting
+            litres_per_kw_and_blocking_hour: 35 # 30-40 l per kW and hour of blocking time

@@ -7,7 +7,7 @@ from objecttypegenerator.domain.calibration import CalibrationSettings
 from objecttypegenerator.domain.categories import HouseType
 from objecttypegenerator.domain.construction_years import YearBounds
 from objecttypegenerator.domain.heat_load import Ventilation
-from objecttypegenerator.domain.sizing import Distribution, Fixed, ThermalStorageRule, Uniform
+from objecttypegenerator.domain.sizing import BufferStorageRule, Distribution, Fixed, Uniform
 
 
 @dataclass(frozen=True)
@@ -18,10 +18,16 @@ class HouseholdSettings:
 
 @dataclass(frozen=True)
 class HeatPumpSizing:
-    """Design heat load after DIN EN 12831; θ_i = 20 °C is an open point (PLANNING.md, section 5)."""
+    """Design heat load after DIN EN 12831-1, section 8; θ_int = 20 °C for dwellings (table B.14, DIN/TS 12831-1
+    table 32). The heat pump also covers hot water and the utility's daily blocking hours (VDI 4645, equation 5)."""
 
     indoor_temperature_c: float = 20.0
+    blocking_hours_per_day: float = 0.0
     ventilation: Ventilation = field(default_factory=Ventilation)
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.blocking_hours_per_day < 24:
+            raise ValueError("blocking_hours_per_day must lie in [0, 24)")
 
 
 @dataclass(frozen=True)
@@ -34,7 +40,7 @@ class SizingSettings:
     battery_kwh_per_kwp: Distribution = field(default_factory=lambda: Fixed(1.0))
     balcony_pv_kwp: Distribution = field(default_factory=lambda: Fixed(0.8))
     heat_pump: HeatPumpSizing = field(default_factory=HeatPumpSizing)
-    thermal_storage: ThermalStorageRule = field(default_factory=lambda: ThermalStorageRule(25.0, 50.0))
+    thermal_storage: BufferStorageRule = field(default_factory=BufferStorageRule)
 
 
 @dataclass(frozen=True)

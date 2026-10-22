@@ -4,11 +4,12 @@ import pytest
 from objecttypegenerator.domain.categories import HouseType
 from objecttypegenerator.domain.object_types import object_type_labels
 from objecttypegenerator.domain.sizing import (
+    BufferStorageRule,
     EmpiricalQuantiles,
     Fixed,
-    ThermalStorageRule,
     Uniform,
     size_battery,
+    size_heat_pump,
     size_pv,
     size_thermal_storage,
     sized,
@@ -55,10 +56,31 @@ def test_battery_capacity_scales_with_pv_power():
     assert capacity.tolist() == [10.0]
 
 
-def test_thermal_storage_volume_follows_the_placeholder_rule():
-    volume = size_thermal_storage(np.array([True]), np.array([8.0]), np.array([3.0]), rule=ThermalStorageRule(25, 50))
+def test_heat_pump_delivers_the_design_day_outside_the_blocking_hours():
+    """VDI 4645, annex K: (25 kW · 24 h + 61.3 kWh) / (24 h − 4 h) ≈ 33 kW."""
+    power = size_heat_pump(np.array([25.0]), np.array([61.3]), blocking_hours_per_day=4.0)
 
-    assert volume.tolist() == [8 * 25 + 3 * 50]
+    assert power[0] == pytest.approx(33.07, abs=0.01)
+
+
+def test_heat_pump_without_blocking_adds_the_mean_hot_water_power():
+    power = size_heat_pump(np.array([6.0]), np.array([12.0]), blocking_hours_per_day=0.0)
+
+    assert power.tolist() == [6.5]
+
+
+def test_thermal_storage_is_buffer_plus_hot_water_storage():
+    volume = size_thermal_storage(np.array([True, False]), np.array([8.0, 8.0]), np.array([150.0, 150.0]),
+                                  rule=BufferStorageRule(), blocking_hours_per_day=0.0)
+
+    assert volume[0] == 8 * 20 + 150 and np.isnan(volume[1])
+
+
+def test_blocking_hours_enlarge_the_buffer():
+    volume = size_thermal_storage(np.array([True]), np.array([10.0]), np.array([0.0]), rule=BufferStorageRule(),
+                                  blocking_hours_per_day=2.0)
+
+    assert volume.tolist() == [10 * (20 + 35 * 2)]
 
 
 def test_object_type_lists_technologies_in_fixed_order():
