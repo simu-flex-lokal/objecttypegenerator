@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import yaml
 
-from objekttypegenerator.adapters.parameter_files import (
+from objecttypegenerator.adapters.parameter_files import (
     DatabaseSettings,
     ParameterFileError,
     load_construction_period_shares,
@@ -13,10 +13,10 @@ from objekttypegenerator.adapters.parameter_files import (
     load_technologies,
     resolve_path,
 )
-from objekttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
-from objekttypegenerator.domain.heat_load import Ventilation
-from objekttypegenerator.domain.sizing import Uniform
-from objekttypegenerator.domain.technologies import (
+from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
+from objecttypegenerator.domain.heat_load import Ventilation
+from objecttypegenerator.domain.sizing import Uniform
+from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
     FixedConditionalTechnology,
@@ -25,7 +25,7 @@ from objekttypegenerator.domain.technologies import (
 )
 
 KFW_2025 = resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())
-CONFIG = Path(__file__).parents[2] / "configs" / "config-objekttypegenerator.yml"
+CONFIG = Path(__file__).parents[2] / "configs" / "config-objecttypegenerator.yml"
 
 
 @pytest.fixture(scope="module")
@@ -130,7 +130,7 @@ def test_run_configuration_reads_the_database_connection():
 
 def test_run_configuration_without_database_section_has_no_connection(tmp_path):
     content = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
-    del content["objekttypegenerator"]["database"]
+    del content["objecttypegenerator"]["database"]
     path = tmp_path / CONFIG.name
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
 

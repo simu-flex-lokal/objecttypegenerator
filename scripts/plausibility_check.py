@@ -1,8 +1,8 @@
-"""Plausibility check of the ObjektTypeGenerator for one Gemeinde of the InfDB.
+"""Plausibility check of the ObjectTypeGenerator for one Gemeinde of the InfDB.
 
-    uv run python scripts/plausibility_check.py --ags 05374040 [--config configs/config-objekttypegenerator.yml]
+    uv run python scripts/plausibility_check.py --ags 05374040 [--config configs/config-objecttypegenerator.yml]
 
-Reads the Gemeinde's buildings from the InfDB, runs the ObjektTypeGenerator (nothing is written to the database;
+Reads the Gemeinde's buildings from the InfDB, runs the ObjectTypeGenerator (nothing is written to the database;
 the result tables go to ``results/``) and compares:
 
 * the InfDB input with Zensus 5000H-2002 (households, persons, dwelling classes),
@@ -19,33 +19,33 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from objekttypegenerator.adapters.file_io import CsvResultSink
-from objekttypegenerator.adapters.infdb import InfdbBuildingSource, connect_to_infdb
-from objekttypegenerator.adapters.parameter_files import (
+from objecttypegenerator.adapters.file_io import CsvResultSink
+from objecttypegenerator.adapters.infdb import InfdbBuildingSource, connect_to_infdb
+from objecttypegenerator.adapters.parameter_files import (
     load_construction_period_shares,
     load_design_temperatures,
     load_run_configuration,
     load_technologies,
 )
-from objekttypegenerator.adapters.quantile_files import with_derived_distributions
-from objekttypegenerator.adapters.zensus_csv import load_census_tables
-from objekttypegenerator.application.pipeline import GenerationResult, run_generation
-from objekttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
-from objekttypegenerator.application.result_tables import HOUSE_TYPE_LABELS, MUNICIPALITY_TYPE_LABELS
-from objekttypegenerator.domain.calibration import Margin
-from objekttypegenerator.domain.categories import (
+from objecttypegenerator.adapters.quantile_files import with_derived_distributions
+from objecttypegenerator.adapters.zensus_csv import load_census_tables
+from objecttypegenerator.application.pipeline import GenerationResult, run_generation
+from objecttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
+from objecttypegenerator.application.result_tables import HOUSE_TYPE_LABELS, MUNICIPALITY_TYPE_LABELS
+from objecttypegenerator.domain.calibration import Margin
+from objecttypegenerator.domain.categories import (
     Axis,
     HouseType,
     MunicipalityType,
     construction_period_of,
     dwelling_class_of,
 )
-from objekttypegenerator.domain.census import CensusTables
-from objekttypegenerator.domain.draws import UnitAttributes, one_hot, unit_probability
-from objekttypegenerator.domain.municipality_types import PERSONS_PER_SIZE_CLASS_FOR_POPULATION
-from objekttypegenerator.domain.technologies import CalibratedTechnology, UnitLevel
+from objecttypegenerator.domain.census import CensusTables
+from objecttypegenerator.domain.draws import UnitAttributes, one_hot, unit_probability
+from objecttypegenerator.domain.municipality_types import PERSONS_PER_SIZE_CLASS_FOR_POPULATION
+from objecttypegenerator.domain.technologies import CalibratedTechnology, UnitLevel
 
-DEFAULT_CONFIG = Path(__file__).parents[1] / "configs" / "config-objekttypegenerator.yml"
+DEFAULT_CONFIG = Path(__file__).parents[1] / "configs" / "config-objecttypegenerator.yml"
 SIZE_LABELS = ["1", "2", "3", "4", "5", "6+"]
 DWELLING_LABELS = ["1 Whg.", "2 Whg.", "3–6", "7–12", "13+"]
 PERIOD_LABELS = ["≤1978", "1979–1994", "1995–2001", "≥2002"]

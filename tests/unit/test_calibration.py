@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.calibration import CalibrationSettings, Margin, calibrate
-from objekttypegenerator.domain.categories import Axis
-from objekttypegenerator.domain.errors import CalibrationError, ParameterError
-from objekttypegenerator.domain.tensors import AxisTensor
+from objecttypegenerator.domain.calibration import CalibrationSettings, Margin, calibrate
+from objecttypegenerator.domain.categories import Axis
+from objecttypegenerator.domain.errors import CalibrationError, ParameterError
+from objecttypegenerator.domain.tensors import AxisTensor
 
 GROUP_AXES = (Axis.HOUSE_TYPE, Axis.TENURE)
 REGION_AXES = (Axis.MUNICIPALITY_TYPE,)

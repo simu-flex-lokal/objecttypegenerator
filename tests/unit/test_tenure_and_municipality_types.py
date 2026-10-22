@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.categories import DwellingClass, MunicipalityType
-from objekttypegenerator.domain.census import BuildingFormCounts, CensusFlag, OwnershipQuotes
-from objekttypegenerator.domain.municipality_tables import MunicipalityIndex
-from objekttypegenerator.domain.municipality_types import classify_by_population
-from objekttypegenerator.domain.tenure import draw_tenure, owner_share, resolve_owner_quotes
+from objecttypegenerator.domain.categories import DwellingClass, MunicipalityType
+from objecttypegenerator.domain.census import BuildingFormCounts, CensusFlag, OwnershipQuotes
+from objecttypegenerator.domain.municipality_tables import MunicipalityIndex
+from objecttypegenerator.domain.municipality_types import classify_by_population
+from objecttypegenerator.domain.tenure import draw_tenure, owner_share, resolve_owner_quotes
 
 E, LIMITED, NO_VALUE = CensusFlag.EXACT, CensusFlag.LIMITED, CensusFlag.NO_VALUE
 INDEX = MunicipalityIndex(("05334002",))

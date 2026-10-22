@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.categories import HouseType
-from objekttypegenerator.domain.object_types import object_type_labels
-from objekttypegenerator.domain.sizing import (
+from objecttypegenerator.domain.categories import HouseType
+from objecttypegenerator.domain.object_types import object_type_labels
+from objecttypegenerator.domain.sizing import (
     EmpiricalQuantiles,
     Fixed,
     ThermalStorageRule,

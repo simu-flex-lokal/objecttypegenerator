@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.errors import InputValidationError
-from objekttypegenerator.domain.heat_load import (
+from objecttypegenerator.domain.errors import InputValidationError
+from objecttypegenerator.domain.heat_load import (
     DesignTemperatures,
     Ventilation,
     design_heat_load_kw,

@@ -5,11 +5,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from objekttypegenerator.cli import main
+from objecttypegenerator.cli import main
 from tests.application.synthetic import synthetic_buildings
 
 pytestmark = [pytest.mark.realdata, pytest.mark.slow]
-CONFIG = Path(__file__).parents[2] / "configs" / "config-objekttypegenerator.yml"
+CONFIG = Path(__file__).parents[2] / "configs" / "config-objecttypegenerator.yml"
 AACHEN, AVERLAK = "05334002", "01051003"
 
 

@@ -1,7 +1,7 @@
 import numpy as np
 
-from objekttypegenerator.domain.categories import Axis, HouseType, MunicipalityType, Tenure
-from objekttypegenerator.domain.weights import household_weights, with_independent_axis
+from objecttypegenerator.domain.categories import Axis, HouseType, MunicipalityType, Tenure
+from objecttypegenerator.domain.weights import household_weights, with_independent_axis
 
 # Two Gemeinden: a rural one with houses only and a city with flats only.
 HOUSEHOLDS = np.array([[100.0, 20.0, 0.0, 0.0, 0.0], [0.0, 0.0, 300.0, 200.0, 500.0]])

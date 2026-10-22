@@ -2,21 +2,21 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from objekttypegenerator.adapters.mastr_derive import (
+from objecttypegenerator.adapters.mastr_derive import (
     MastrTables,
     balcony_pv_kwp,
     battery_kwh_per_kwp,
     rooftop_pv_kwp,
 )
-from objekttypegenerator.adapters.quantile_files import (
+from objecttypegenerator.adapters.quantile_files import (
     PV_KWP_FILE,
     read_quantiles,
     with_derived_distributions,
     write_quantiles,
 )
-from objekttypegenerator.application.settings import SizingSettings
-from objekttypegenerator.domain.categories import HouseType
-from objekttypegenerator.domain.sizing import EmpiricalQuantiles
+from objecttypegenerator.application.settings import SizingSettings
+from objecttypegenerator.domain.categories import HouseType
+from objecttypegenerator.domain.sizing import EmpiricalQuantiles
 
 ROOFTOP = "Bauliche Anlagen (Hausdach, Gebäude und Fassade)"
 PLUG_IN = "Steckerfertige Erzeugungsanlage (sog. Plug-In- oder Balkonkraftwerk)"

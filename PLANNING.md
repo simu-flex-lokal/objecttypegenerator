@@ -1,4 +1,4 @@
-# PLANNING – ObjektTypeGenerator
+# PLANNING – ObjectTypeGenerator
 
 | #   | Fragestellung                                  | Status                                     |
 | --- | ---------------------------------------------- | ------------------------------------------ |
@@ -12,7 +12,7 @@
 | 7   | E-Autos verteilen?                             | Zwischenlösung (Methodik T) implementiert  |
 | 8   | Balkonkraftwerke verteilen und dimensionieren? | Zwischenlösung (Methodik T, E3) implementiert |
 
-Die Implementierung liegt in `src/objekttypegenerator/` (Nutzung siehe README). Abschnitte mit **Umsetzung** halten fest, wie offene Punkte im Code entschieden wurden.
+Die Implementierung liegt in `src/objecttypegenerator/` (Nutzung siehe README). Abschnitte mit **Umsetzung** halten fest, wie offene Punkte im Code entschieden wurden.
 
 ---
 
@@ -80,7 +80,7 @@ Noch keine Lösung, da Zensus 2022 1. Eigentumsquote bestimmt (also als % Wert) 
 - **T2 – InfDB `basedata.buildings`:** `building_type` → Kategorie EFH/ZFH (SFH, TH) bzw. MFH (MFH, AB); `households` für den Eigentümeranteil $q$; `gemeindeschluessel` → Gemeinde.
   **Offen – Gebäudetypen (Plausibilisierung Reichshof):**
   1. *Unsere Seite:* Die InfDB definiert MFH ausdrücklich als MFH mit 3–6 Wohnungen plus freistehende ZFH plus ZFH-Doppelhaushälften (`infdb-basedata-buildings/sql/buildings_sql/14_fill_building_type_postprocessing.sql`, Abgleich mit dem Zensus-Gitter). Die Zuordnung MFH → KfW „Wohnung“ zählt damit ZFH als Wohnungen. In Reichshof sind ca. 75 % der InfDB-MFH Zweifamilienhäuser (Zensus: 908 ZFH und 315 MFH; InfDB: 1.137 MFH). Vorschlag: die KfW-Kategorie aus der Haushaltszahl ableiten (1–2 → EFH/ZFH, ≥ 3 → MFH), wie bereits für Eigentum und die Gewichte T6.
-  2. *InfDB (nicht pylovo), Ursache geprüft am 20.10.2026:* Die InfDB hat in Reichshof 4.191 Wohngebäude, der Zensus 5.994 (5.519 in den 100-m-Zellen). Hauptursache ist ein Fehler im InfDB-Import: In NRW bestehen viele Gebäude aus BuildingParts (Reichshof 22 %, Oberhausen 7,5 %, Bayern 0 %). Nur die Parts tragen Geometrie und Höhe. `infdb-import/sql/sur_ids.sql` und `sur_table.sql` ordnen Flächen nur Objektklasse 901 (Building) zu, nie 902 (BuildingPart). Der Inner Join in `bld_view.sql` verwirft diese Gebäude daher vollständig: In Reichshof erreichen 0 von 3.108 Gebäuden mit Parts `building_view`, darunter 2.068 Wohngebäude. Mit den Parts kämen ca. 6.130 Wohngebäude heraus, plausibel zum Zensus. Folge: gleiche Einwohnerzahl auf zu wenige Gebäude, also zu viele Haushalte je Gebäude (In Gebäuden mit 1 Wohnung leben laut InfDB 35,7 % der Haushalte, laut Zensus 50,3 %). Kleinere Effekte: Codes 2460 (Parken) → „Public“, 1310 (Freizeit) → „Residential“; Hausnummern sind immer NULL (`bld.sql`). Folge im ObjektTypeGenerator: Eigentümeranteil 50,5 % statt 64,5 %; die Ziehung selbst ist korrekt (erwartet aus den InfDB-Klassen: 50,4 %).
+  2. *InfDB (nicht pylovo), Ursache geprüft am 20.10.2026:* Die InfDB hat in Reichshof 4.191 Wohngebäude, der Zensus 5.994 (5.519 in den 100-m-Zellen). Hauptursache ist ein Fehler im InfDB-Import: In NRW bestehen viele Gebäude aus BuildingParts (Reichshof 22 %, Oberhausen 7,5 %, Bayern 0 %). Nur die Parts tragen Geometrie und Höhe. `infdb-import/sql/sur_ids.sql` und `sur_table.sql` ordnen Flächen nur Objektklasse 901 (Building) zu, nie 902 (BuildingPart). Der Inner Join in `bld_view.sql` verwirft diese Gebäude daher vollständig: In Reichshof erreichen 0 von 3.108 Gebäuden mit Parts `building_view`, darunter 2.068 Wohngebäude. Mit den Parts kämen ca. 6.130 Wohngebäude heraus, plausibel zum Zensus. Folge: gleiche Einwohnerzahl auf zu wenige Gebäude, also zu viele Haushalte je Gebäude (In Gebäuden mit 1 Wohnung leben laut InfDB 35,7 % der Haushalte, laut Zensus 50,3 %). Kleinere Effekte: Codes 2460 (Parken) → „Public“, 1310 (Freizeit) → „Residential“; Hausnummern sind immer NULL (`bld.sql`). Folge im ObjectTypeGenerator: Eigentümeranteil 50,5 % statt 64,5 %; die Ziehung selbst ist korrekt (erwartet aus den InfDB-Klassen: 50,4 %).
 - **T3 – Eigentum/Miete je Haushalt** (Ergebnis aus Punkt 2): Eigentümer-Haushalte je Gebäude → $q$.
 - **T4 – KfW-Energiewendebarometer 2023, Bericht, Grafik 24:** Mieterquote vs. Anteil Energiewendehaushalte je Bundesland ($R^2 = 0{,}49$); stützt den Einfluss des Eigentumsverhältnisses.
 - **T5 – Stadt- und Gemeindetyp je Gemeinde:** für alle Gemeinden Deutschlands (Gewichte, T6) und für das Untersuchungsgebiet. Offen: dieselbe Zuordnung wie die KfW verwenden. Die KfW-Fußnote nennt nur die Einwohnergrenzen; die amtliche BBSR-Typisierung bezieht zusätzlich Gemeindeverbände und zentralörtliche Funktion ein. **Umsetzung (Annahme):** Es werden nur die KfW-Einwohnergrenzen angewendet. Die Einwohnerzahl wird aus 5000H-2002 als Σ Haushaltsgröße × Haushalte geschätzt (6+ als 6,5), zählt also nur Personen in Privathaushalten. Ergebnis: 7.861 Landgemeinden, 2.242 Kleinstädte, 606 Mittelstädte und 77 Großstädte. Das entspricht 13 / 26 / 28 / 34 % der Haushalte. Eine BBSR-Zuordnung kann den Klassifikator ersetzen (`domain/municipality_types.py`).
@@ -183,7 +183,7 @@ Beispiel: Ein Balkonkraftwerk wird nur für Haushalte ohne Aufdach-PV gezählt. 
 | E-Auto (7)                   | 13 %         | 11 %       | 9 %         | 7 %       |
 | Balkonkraftwerk (8)          | 5 %          | 5 %        | 4 %         | 3 %       |
 
-Wärmespeicher und Balkonkraftwerke sind in Tab. 4 nicht enthalten; für den Wärmespeicher wird $p(t \mid s) = 1$ gesetzt (Abschnitt 6). Für Balkonkraftwerke gibt es im KfW-Bericht 2025 Werte nach Gemeindetyp (Grafik 4.2) und nach Wohnsituation (Grafik 4.1). E-Autos sind in Tab. 4 enthalten, aber inklusive Vollhybrid und je Haushalt statt je Gebäude. Balkonkraftwerk: Grafik 4.1 (Eigenheimbesitzer 6 %, Wohnungseigentümer 5 %, Mieter 2 % → beide Miet-Gruppen; Alle 4 %) und Grafik 4.2 (nach Siedlungsdichte, in den vier Gemeindetypen). Alle Werte stehen in `src/objekttypegenerator/data/kfw/kfw_2025.yaml`; für 2026 wird nur diese Datei ersetzt.
+Wärmespeicher und Balkonkraftwerke sind in Tab. 4 nicht enthalten; für den Wärmespeicher wird $p(t \mid s) = 1$ gesetzt (Abschnitt 6). Für Balkonkraftwerke gibt es im KfW-Bericht 2025 Werte nach Gemeindetyp (Grafik 4.2) und nach Wohnsituation (Grafik 4.1). E-Autos sind in Tab. 4 enthalten, aber inklusive Vollhybrid und je Haushalt statt je Gebäude. Balkonkraftwerk: Grafik 4.1 (Eigenheimbesitzer 6 %, Wohnungseigentümer 5 %, Mieter 2 % → beide Miet-Gruppen; Alle 4 %) und Grafik 4.2 (nach Siedlungsdichte, in den vier Gemeindetypen). Alle Werte stehen in `src/objecttypegenerator/data/kfw/kfw_2025.yaml`; für 2026 wird nur diese Datei ersetzt.
 
 ---
 
@@ -204,7 +204,7 @@ Generische Methodik nach Abschnitt T, Zeile „Aufdach-PV“ in den Tabellen T.1
 
 Für die Dimensionierung der Anlagen auf Gebäuden mit `pv_vorhanden = true` ziehen wir die Bruttoleistung aus der empirischen Verteilung des MaStR (D2). Alternativ, falls MaStR nicht nutzbar ist, verwenden wir eine pauschale Heuristik: $P \sim \mathcal{U}(3, 10)$ kWp für EFH/ZFH und $P \sim \mathcal{U}(5, 20)$ kWp für MFH. Dachflächen, Ausrichtung und Neigung aus `building_surface` werden in dieser Phase nicht berücksichtigt; sie sind als Verfeinerung in einer späteren Phase vorgesehen (Belegungsgrad dann ca. 0,5, abgeleitet aus Literaturwerten).
 
-*Umsetzung:* `objekttypegenerator derive-mastr` wendet die Filter aus D2 auf die open-mastr-Datenbank an und schreibt Quantildateien (1001 Stützstellen) nach `data/derived/`. Fehlt die Datei, gilt die Heuristik (Konfiguration `sizing.pv_kwp`). Das MaStR kennt keinen Gebäudetyp; die MaStR-Verteilung gilt daher für EFH/ZFH und MFH gleichermaßen.
+*Umsetzung:* `objecttypegenerator derive-mastr` wendet die Filter aus D2 auf die open-mastr-Datenbank an und schreibt Quantildateien (1001 Stützstellen) nach `data/derived/`. Fehlt die Datei, gilt die Heuristik (Konfiguration `sizing.pv_kwp`). Das MaStR kennt keinen Gebäudetyp; die MaStR-Verteilung gilt daher für EFH/ZFH und MFH gleichermaßen.
 
 **Offen – MaStR laden (Plausibilisierung Reichshof, 19.10.2026):** Die Fallback-Heuristik unterschätzt die PV-Leistung deutlich: Median 6,6 kWp, MaStR Reichshof (Haushalts-Gebäudesolaranlagen ≤ 30 kW, in Betrieb bis 31.03.2025, 955 Einheiten) Median 9,2 kWp, P10 4,7, P90 14,0. Bis `download-mastr` und `derive-mastr` gelaufen sind, sind die PV- und Speichergrößen nur Platzhalter. Die Anzahl stimmt bereits: 1.022 Gebäude mit PV gegenüber 909 MaStR-Betreibern.
 
@@ -300,7 +300,7 @@ Warmwasser ist in $\Phi_{\text{HL}}$ nicht enthalten.
 
 1. InfDB-Import und `infdb-basedata-buildings`: Gebäude, Hüllflächen (`basedata.building_surface_area`) und TABULA-Tabellen (`opendata.tabula_*`).
 2. ro-heat je Gemeinde: `bash tools/tools.sh -t ro-heat <AGS>` (in infdb-pylovo) schreibt `ro_heat.buildings_rc`.
-3. ObjektTypeGenerator: `objekttypegenerator run --ags <AGS>` liest $H_{\text{T}}$ zusätzlich zu den Gebäuden (`sql/select_transmission_heat_losses.sql`).
+3. ObjectTypeGenerator: `objecttypegenerator run --ags <AGS>` liest $H_{\text{T}}$ zusätzlich zu den Gebäuden (`sql/select_transmission_heat_losses.sql`).
 
 Fehlt Schritt 2, werden Wärmepumpen verteilt, aber nicht dimensioniert (auch kein Wärmespeichervolumen). Die Anzahl steht in den Diagnosen (`unsized_heat_pumps`), und der Lauf gibt eine Warnung aus. Ohne InfDB wird $H_{\text{T}}$ als Eingabespalte `transmission_heat_loss_w_per_k` übergeben.
 

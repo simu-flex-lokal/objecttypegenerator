@@ -1,4 +1,4 @@
-# ObjektTypeGenerator
+# ObjectTypeGenerator
 
 Distributes households and energy technologies onto residential InfDB buildings. Each building and household
 gets an *Objekttyp*, i.e. a combination of PV, battery storage, heat pump, thermal storage, EV and balcony PV,
@@ -20,12 +20,12 @@ uv sync --all-extras
 
 ```python
 from pathlib import Path
-from objekttypegenerator.adapters.parameter_files import (
+from objecttypegenerator.adapters.parameter_files import (
     load_construction_period_shares, load_design_temperatures, load_technologies, resolve_path)
-from objekttypegenerator.adapters.zensus_csv import load_census_tables
-from objekttypegenerator.application.pipeline import run_generation
-from objekttypegenerator.application.reference_data import prepare_reference_data
-from objekttypegenerator.application.settings import RunSettings
+from objecttypegenerator.adapters.zensus_csv import load_census_tables
+from objecttypegenerator.application.pipeline import run_generation
+from objecttypegenerator.application.reference_data import prepare_reference_data
+from objecttypegenerator.application.settings import RunSettings
 
 settings = RunSettings(seed=42)
 reference = prepare_reference_data(                       # once; calibrates all cross matrices
@@ -71,24 +71,24 @@ weighted by households, not per building.
 ## Command line
 
 ```bash
-# InfDB → InfDB (schema "objekttypegenerator"); Gemeinden from --ags, else $AGS, else all
-uv run objekttypegenerator run --ags 09185149
+# InfDB → InfDB (schema "objecttypegenerator"); Gemeinden from --ags, else $AGS, else all
+uv run objecttypegenerator run --ags 09185149
 # CSV → CSV, no database
-uv run objekttypegenerator run --source csv --input buildings.csv --sink csv --output results/
+uv run objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/
 # MaStR size distributions (optional; otherwise the fallbacks from the config are used)
-uv run objekttypegenerator download-mastr && uv run objekttypegenerator derive-mastr
+uv run objecttypegenerator download-mastr && uv run objecttypegenerator derive-mastr
 ```
 
 ### Results in the InfDB (and QGIS)
 
-`--sink infdb` writes into the output schema (`data.output.schema`, default `objekttypegenerator`) of the same database:
+`--sink infdb` writes into the output schema (`data.output.schema`, default `objecttypegenerator`) of the same database:
 
 | object | content | key / geometry |
 | --- | --- | --- |
-| `objekttypegenerator.buildings` | building output columns (see above) + `changelog_id` | PK `building_objectid` |
-| `objekttypegenerator.households` | household output columns + `changelog_id` | PK `building_objectid, haushalt_nr` |
-| `objekttypegenerator.buildings_map` (view) | `buildings` + Objekttypen of the households (`"PV+BAT ×3, keine ×1"`) | footprint from `basedata.buildings.geom` (MultiPolygon, EPSG:25832) |
-| `objekttypegenerator.households_map` (view) | `households` | building centroid (Point) |
+| `objecttypegenerator.buildings` | building output columns (see above) + `changelog_id` | PK `building_objectid` |
+| `objecttypegenerator.households` | household output columns + `changelog_id` | PK `building_objectid, haushalt_nr` |
+| `objecttypegenerator.buildings_map` (view) | `buildings` + Objekttypen of the households (`"PV+BAT ×3, keine ×1"`) | footprint from `basedata.buildings.geom` (MultiPolygon, EPSG:25832) |
+| `objecttypegenerator.households_map` (view) | `households` | building centroid (Point) |
 
 Heat pumps are sized with the transmission heat loss from the InfDB tool **ro-heat** (`ro_heat.buildings_rc`,
 schema `data.input.heat_loss_schema`). Run it for the Gemeinde first (`bash tools/tools.sh -t ro-heat <AGS>` in
@@ -99,9 +99,9 @@ Each run replaces the Gemeinde's rows (delete by `gemeindeschluessel` + insert, 
 `public.changelog`). The views are recreated after every write; in QGIS add them via the PostGIS connection and
 choose `building_objectid` (resp. `building_objectid, haushalt_nr`) as the feature id.
 
-Configuration is in `configs/config-objekttypegenerator.yml`: database connection (`database`: host, port, name,
-user, password), seed, parameter files, Zensus directory, fallbacks and placeholders. `package:<path>` refers to `src/objekttypegenerator/data/`. KfW values are in
-`src/objekttypegenerator/data/kfw/kfw_2025.yaml`. Once the KfW 2026
+Configuration is in `configs/config-objecttypegenerator.yml`: database connection (`database`: host, port, name,
+user, password), seed, parameter files, Zensus directory, fallbacks and placeholders. `package:<path>` refers to `src/objecttypegenerator/data/`. KfW values are in
+`src/objecttypegenerator/data/kfw/kfw_2025.yaml`. Once the KfW 2026
 Tabellenband is published, add a new file and point `run.technologies` to it. No code changes are needed.
 
 ## Architecture
@@ -109,7 +109,7 @@ Tabellenband is published, add a new file and point `run.technologies` to it. No
 Ports and adapters. Dependencies point inward, and `tests/test_architecture.py` enforces this.
 
 ```
-src/objekttypegenerator/
+src/objecttypegenerator/
   domain/        pure numpy: categories, IPF calibration, weights, household sizes, tenure, Gemeindetyp,
                  technology specs (E1 Requires, E2 extra margin, E3 ExcludedBy), draws, sizing,
                  design heat load (DIN EN 12831), Objekttyp
@@ -126,7 +126,7 @@ independent of which other Gemeinden are processed in the same run.
 
 ```bash
 uv run pytest                 # unit, adapter, pipeline and real-data tests (offline)
-AGS=<ags> uv run pytest -m infdb   # against a running InfDB (writes to schema objekttypegenerator_test)
+AGS=<ags> uv run pytest -m infdb   # against a running InfDB (writes to schema objecttypegenerator_test)
 uv run ruff check && uv run mypy src
 ```
 

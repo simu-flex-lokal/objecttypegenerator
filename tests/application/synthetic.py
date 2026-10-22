@@ -5,23 +5,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from objekttypegenerator.adapters.parameter_files import (
+from objecttypegenerator.adapters.parameter_files import (
     load_construction_period_shares,
     load_design_temperatures,
     load_technologies,
     resolve_path,
 )
-from objekttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
-from objekttypegenerator.application.settings import RunSettings
-from objekttypegenerator.domain.census import (
+from objecttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
+from objecttypegenerator.application.settings import RunSettings
+from objecttypegenerator.domain.census import (
     BuildingFormCounts,
     CensusFlag,
     CensusTables,
     HouseholdSizeCounts,
     OwnershipQuotes,
 )
-from objekttypegenerator.domain.construction_years import INFDB_YEAR_CLASSES
-from objekttypegenerator.domain.municipality_tables import MunicipalityIndex
+from objecttypegenerator.domain.construction_years import INFDB_YEAR_CLASSES
+from objecttypegenerator.domain.municipality_tables import MunicipalityIndex
 
 # Gemeinden per Gemeindetyp with roughly the German household shares (13 / 25 / 28 / 34 %) and a house-type mix
 # that shifts from houses (rural) to flats (city): (number of Gemeinden, households each, dwelling-class profile).

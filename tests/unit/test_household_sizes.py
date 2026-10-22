@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.census import HouseholdSizeCounts
-from objekttypegenerator.domain.household_sizes import (
+from objecttypegenerator.domain.census import HouseholdSizeCounts
+from objecttypegenerator.domain.household_sizes import (
     Occupancy,
     RawOccupancy,
     assign_household_sizes,
@@ -12,7 +12,7 @@ from objekttypegenerator.domain.household_sizes import (
     sample_household_sizes,
     size_probabilities,
 )
-from objekttypegenerator.domain.municipality_tables import MunicipalityIndex
+from objecttypegenerator.domain.municipality_tables import MunicipalityIndex
 
 # Zensus 5000H-2002, Germany, column "3 - 6 Wohnungen".
 MFH_SHARES = (0.517, 0.282, 0.103, 0.063, 0.022, 0.013)

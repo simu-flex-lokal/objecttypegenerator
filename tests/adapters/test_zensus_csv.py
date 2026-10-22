@@ -3,9 +3,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from objekttypegenerator.adapters.zensus_csv import CensusFormatError, ags_of, load_census_tables
-from objekttypegenerator.domain.categories import DwellingClass
-from objekttypegenerator.domain.census import BuildingForm, CensusFlag, OwnershipBuildingType
+from objecttypegenerator.adapters.zensus_csv import CensusFormatError, ags_of, load_census_tables
+from objecttypegenerator.domain.categories import DwellingClass
+from objecttypegenerator.domain.census import BuildingForm, CensusFlag, OwnershipBuildingType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 REAL_DATA = Path(__file__).parents[2] / "additional-information"

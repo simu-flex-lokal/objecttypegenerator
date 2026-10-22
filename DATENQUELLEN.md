@@ -1,6 +1,6 @@
 # Datenquellen – Übersicht
 
-Beschreibt alle für den ObjektTypeGenerator relevanten Daten so, dass eine Methodik ohne Zugriff auf die Originaldaten entworfen werden kann.
+Beschreibt alle für den ObjectTypeGenerator relevanten Daten so, dass eine Methodik ohne Zugriff auf die Originaldaten entworfen werden kann.
 
 ---
 
@@ -338,4 +338,4 @@ InfDB-Tool (`tools/ro-heat`), läuft je Gemeinde: `bash tools/tools.sh -t ro-hea
 
 ## 15 DIN EN 12831 – Norm-Außentemperaturen
 
-`src/objekttypegenerator/data/din_en_12831/design_temperatures.csv`: Ort, PLZ, Koordinaten und Norm-Außentemperatur (−20 bis −10 °C) von 519 Referenzorten nach DIN EN 12831 Beiblatt 1. Übernommen aus tsib (`data/weatherdata/ISO12831/T_zones_Ger_final.csv`, MIT-Lizenz, `LICENSE-tsib.txt`).
+`src/objecttypegenerator/data/din_en_12831/design_temperatures.csv`: Ort, PLZ, Koordinaten und Norm-Außentemperatur (−20 bis −10 °C) von 519 Referenzorten nach DIN EN 12831 Beiblatt 1. Übernommen aus tsib (`data/weatherdata/ISO12831/T_zones_Ger_final.csv`, MIT-Lizenz, `LICENSE-tsib.txt`).

@@ -1,7 +1,7 @@
 """Boundary tests against a running InfDB (``uv sync --extra infdb``; run with ``pytest -m infdb``).
 
-Needs the ``database`` section of ``configs/config-objekttypegenerator.yml`` and the environment variable ``AGS``
-of a processed Gemeinde. Results are written to the throw-away schema ``objekttypegenerator_test``.
+Needs the ``database`` section of ``configs/config-objecttypegenerator.yml`` and the environment variable ``AGS``
+of a processed Gemeinde. Results are written to the throw-away schema ``objecttypegenerator_test``.
 """
 
 import os
@@ -14,15 +14,15 @@ pytest.importorskip("psycopg2")
 import sqlalchemy  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from objekttypegenerator.adapters.infdb import InfdbBuildingSource, InfdbResultSink, connect_to_infdb  # noqa: E402
-from objekttypegenerator.adapters.parameter_files import load_run_configuration  # noqa: E402
-from objekttypegenerator.application.input_schema import REQUIRED_COLUMNS  # noqa: E402
-from objekttypegenerator.application.pipeline import run_generation  # noqa: E402
-from objekttypegenerator.application.settings import RunSettings  # noqa: E402
+from objecttypegenerator.adapters.infdb import InfdbBuildingSource, InfdbResultSink, connect_to_infdb  # noqa: E402
+from objecttypegenerator.adapters.parameter_files import load_run_configuration  # noqa: E402
+from objecttypegenerator.application.input_schema import REQUIRED_COLUMNS  # noqa: E402
+from objecttypegenerator.application.pipeline import run_generation  # noqa: E402
+from objecttypegenerator.application.settings import RunSettings  # noqa: E402
 
 pytestmark = pytest.mark.infdb
-CONFIG = Path(__file__).parents[2] / "configs" / "config-objekttypegenerator.yml"
-TEST_SCHEMA = "objekttypegenerator_test"
+CONFIG = Path(__file__).parents[2] / "configs" / "config-objecttypegenerator.yml"
+TEST_SCHEMA = "objecttypegenerator_test"
 
 
 @pytest.fixture(scope="module")

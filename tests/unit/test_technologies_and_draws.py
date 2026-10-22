@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.calibration import Margin
-from objekttypegenerator.domain.categories import Axis, HouseType, MunicipalityType
-from objekttypegenerator.domain.draws import (
+from objecttypegenerator.domain.calibration import Margin
+from objecttypegenerator.domain.categories import Axis, HouseType, MunicipalityType
+from objecttypegenerator.domain.draws import (
     Draw,
     UnitAttributes,
     Units,
@@ -11,8 +11,8 @@ from objekttypegenerator.domain.draws import (
     one_hot,
     unit_probability,
 )
-from objekttypegenerator.domain.errors import CalibrationError, ParameterError
-from objekttypegenerator.domain.technologies import (
+from objecttypegenerator.domain.errors import CalibrationError, ParameterError
+from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
     FixedConditionalTechnology,
@@ -20,7 +20,7 @@ from objekttypegenerator.domain.technologies import (
     UnitLevel,
     distribution_order,
 )
-from objekttypegenerator.domain.tensors import AxisTensor
+from objecttypegenerator.domain.tensors import AxisTensor
 
 GROUP_AXES = (Axis.HOUSE_TYPE, Axis.TENURE)
 BUILDING, HOUSEHOLD = UnitLevel.BUILDING, UnitLevel.HOUSEHOLD

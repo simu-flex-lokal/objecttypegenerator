@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from objekttypegenerator.domain.categories import (
+from objecttypegenerator.domain.categories import (
     ConstructionPeriod,
     DwellingClass,
     HouseType,
@@ -9,8 +9,8 @@ from objekttypegenerator.domain.categories import (
     dwelling_class_of,
     house_type_of,
 )
-from objekttypegenerator.domain.construction_years import YearBounds, sample_construction_years, year_range_of
-from objekttypegenerator.domain.errors import InputValidationError
+from objecttypegenerator.domain.construction_years import YearBounds, sample_construction_years, year_range_of
+from objecttypegenerator.domain.errors import InputValidationError
 
 BOUNDS = YearBounds(earliest=1850, latest=2022)
 

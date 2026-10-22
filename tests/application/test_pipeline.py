@@ -1,9 +1,9 @@
 import pandas as pd
 import pytest
 
-from objekttypegenerator.application.pipeline import run_generation
-from objekttypegenerator.application.settings import RunSettings
-from objekttypegenerator.domain.errors import InputValidationError
+from objecttypegenerator.application.pipeline import run_generation
+from objecttypegenerator.application.settings import RunSettings
+from objecttypegenerator.domain.errors import InputValidationError
 from tests.application.synthetic import LARGE_CITY, RURAL, synthetic_buildings, synthetic_reference
 
 SETTINGS = RunSettings()
