@@ -5,9 +5,10 @@ Required columns (InfDB ``basedata.buildings`` names; latitude/longitude in WGS8
 Optional columns: ``mean_household_size_cell`` and ``mean_dwelling_area_m2`` (values of the building's 100 m
 Zensus cell) and ``transmission_heat_loss_w_per_k`` (H_T = Σ U·A of the envelope, e.g. from the InfDB tool
 ro-heat; heat pumps stay unsized without it) and ``window_replacement_year`` (year the windows were last replaced,
-empty if never; airtightness of the heat-load ventilation). Rows without ``building_type`` are non-residential and
-skipped. Residential rows without occupants (missing or 0) are uninhabited and skipped as well: InfDB leaves
-``occupants`` empty for buildings whose centroid lies in no 100 m Zensus cell.
+empty if never; airtightness of the heat-load ventilation) and ``postcode`` (for the design outdoor temperature;
+without it, or for postcodes not listed, the nearest listed postcode location counts). Rows without
+``building_type`` are non-residential and skipped. Residential rows without occupants (missing or 0) are uninhabited
+and skipped as well: InfDB leaves ``occupants`` empty for buildings whose centroid lies in no 100 m Zensus cell.
 """
 
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ from objecttypegenerator.domain.errors import InputValidationError
 REQUIRED_COLUMNS = ("objectid", "gemeindeschluessel", "building_type", "occupants", "households",
                     "construction_year", "latitude", "longitude")
 OPTIONAL_COLUMNS = ("mean_household_size_cell", "mean_dwelling_area_m2", "transmission_heat_loss_w_per_k",
-                    "window_replacement_year")
+                    "window_replacement_year", "postcode")
 AGS_PATTERN = r"\d{8}"
 
 
@@ -43,6 +44,7 @@ class BuildingInputs:
     mean_dwelling_area_m2: FloatArray
     transmission_heat_loss_w_per_k: FloatArray
     window_replacement_year: FloatArray
+    postcode: tuple[str, ...]
 
     def __len__(self) -> int:
         return len(self.objectid)
@@ -117,6 +119,7 @@ def _inputs(ags: str, frame: pd.DataFrame) -> BuildingInputs:
         mean_dwelling_area_m2=_optional_numbers(frame, "mean_dwelling_area_m2"),
         transmission_heat_loss_w_per_k=_optional_numbers(frame, "transmission_heat_loss_w_per_k"),
         window_replacement_year=_optional_numbers(frame, "window_replacement_year"),
+        postcode=_postcodes(frame),
     )
 
 
@@ -124,3 +127,10 @@ def _optional_numbers(frame: pd.DataFrame, column: str) -> FloatArray:
     if column not in frame.columns:
         return np.full(len(frame), np.nan)
     return pd.to_numeric(frame[column], errors="coerce").to_numpy(dtype=np.float64)
+
+
+def _postcodes(frame: pd.DataFrame) -> tuple[str, ...]:
+    """Five-digit postcodes, empty where missing; the InfDB stores them as integers without leading zeros."""
+    numbers = pd.to_numeric(frame["postcode"], errors="coerce") if "postcode" in frame.columns else (
+        pd.Series(np.nan, index=frame.index))
+    return tuple("" if pd.isna(number) else f"{int(number):05d}" for number in numbers)

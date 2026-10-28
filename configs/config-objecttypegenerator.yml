@@ -19,7 +19,7 @@ objecttypegenerator:
         seed: 42 # base seed; every step and Gemeinde gets its own derived random stream
         technologies: "package:kfw/kfw_2025.yaml" # replace by a KfW 2026 file once the Tabellenband is published
         construction_period_shares: "package:kfw/construction_period_shares.yaml"
-        design_temperatures: "package:din_en_12831/design_temperatures.csv"
+        design_temperatures: "package:din_ts_12831/design_temperatures.csv"
         zensus_directory: "../additional-information"
         derived_directory: "../data/derived" # MaStR quantile files written by `objecttypegenerator derive-mastr`
     households:

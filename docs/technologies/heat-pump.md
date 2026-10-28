@@ -70,7 +70,7 @@ H_V = \rho c_p \cdot n \cdot A_\text{ref} \cdot h_\text{room}
 | \(A_\text{ref}\) heated area | households × mean dwelling area of the 100 m Zensus cell | Zensus 2022 grid; cells without value use the household-weighted mean of the municipality |
 | \(h_\text{room}\) room height | 2.5 m | TABULA |
 | \(\theta_\text{int}\) indoor temperature | 20 °C | DIN EN 12831-1, Tab. B.14; DIN/TS 12831-1, Tab. 32 (living rooms) |
-| \(\theta_e\) design outdoor temperature | −20 … −10 °C | nearest of 519 reference locations of DIN EN 12831 Beiblatt 1 ([DIN EN 12831 Bbl. 1](../references.md#din-en-12831-bbl1), via [tsib](../references.md#tsib)) |
+| \(\theta_e\) design outdoor temperature | −19.2 … −6.6 °C | value of the building's postcode after DIN/TS 12831-1, 6.3.1 ([DIN/TS 12831-1](../references.md#din-ts-12831-1), via [districtgenerator](../references.md#districtgenerator)); buildings without a listed postcode get the value of the nearest postcode location ([Data sources](../data-sources.md#design-outdoor-temperatures)) |
 
 **Air change rate.** The airtightness \(n_{50}\) of a building is unknown. DIN EN 12831-1 (Tab. B.12) and
 DIN/TS 12831-1 (Tab. 27) name indicators for three classes, which are applied in this order:
@@ -131,10 +131,11 @@ P_\text{HP} = \frac{24 \cdot 7.39 + 5.8}{24} = 7.63\ \text{kW}.
   correction \(f_x = 1\) also for the ground floor (0.3 against ground, 0.5 against unheated rooms) and scales the
   envelope areas by 0.8. The effects partly cancel; they cannot be corrected here because ro-heat stores only the
   sum.
-- **Design outdoor temperature.** The reference locations of DIN EN 12831 Beiblatt 1 are superseded by the
-  postcode-based climate data of DIN/TS 12831-1 (6.3.1, DWD data 1995–2012), which are distributed as an electronic
-  annex. Altitude differences to the reference location are ignored, as permitted for the simplified procedure
-  (DIN/TS 12831-1, 6.3.2).
+- **Design outdoor temperature.** The postcode values of DIN/TS 12831-1 (6.3.1, DWD data 1995–2012) are
+  distributed on a CD-ROM with the standard. They are taken from districtgenerator and have not yet been checked
+  against the CD-ROM. They are 2.3 K warmer in the median than the reference locations of DIN EN 12831 Beiblatt 1
+  ([DIN EN 12831 Bbl. 1](../references.md#din-en-12831-bbl1)) used before. Altitude differences within a postcode
+  area are ignored, as permitted for the simplified procedure (DIN/TS 12831-1, 6.3.2).
 - **Air volume.** DIN/TS 12831-1 (5.1.6) estimates the net air volume as 76 % (up to three full storeys) or 80 % of
   the gross building volume. The InfDB building height includes roof and cellar space that is often unheated, so the
   heated area × room height is used instead.

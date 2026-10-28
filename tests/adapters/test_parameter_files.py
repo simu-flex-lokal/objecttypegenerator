@@ -141,7 +141,8 @@ def test_run_configuration_without_database_section_has_no_connection(tmp_path):
     assert load_run_configuration(path).database is None
 
 
-def test_design_temperature_of_aachen_is_minus_12_degrees():
+def test_design_temperatures_keep_the_leading_zeros_of_the_postcodes():
     temperatures = load_design_temperatures(load_run_configuration(CONFIG).design_temperatures_path)
 
-    assert temperatures.nearest(np.array([50.776]), np.array([6.084])).tolist() == [-12.0]
+    assert temperatures.of_buildings(("01067", "52062"), np.full(2, np.nan), np.full(2, np.nan)).tolist() == [
+        -12.3, -7.1]

@@ -69,7 +69,8 @@ def _design_heat_load_kw(s: SizingInput) -> FloatArray:
     rows = np.flatnonzero(s.draws[HEAT_PUMP].present)
     areas = heated_areas_m2(s.outcome.population.occupancy.households, buildings.mean_dwelling_area_m2)[rows]
     years = s.outcome.construction_years[rows]
-    outdoor_c = s.design_temperatures.nearest(buildings.latitude[rows], buildings.longitude[rows])
+    outdoor_c = s.design_temperatures.of_buildings(tuple(buildings.postcode[row] for row in rows),
+                                                   buildings.latitude[rows], buildings.longitude[rows])
     loads = np.full(len(buildings), np.nan)
     loads[rows] = design_heat_load_kw(buildings.transmission_heat_loss_w_per_k[rows],
                                       heat_pump.ventilation.heat_loss_w_per_k(

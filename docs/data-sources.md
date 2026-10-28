@@ -8,7 +8,7 @@
 | [KfW-Energiewendebarometer](#kfw-energiewendebarometer) | shares of households with each technology | Germany, by group | technology distribution | © KfW |
 | [Marktstammdatenregister](#marktstammdatenregister) | power of PV and plug-in units, capacity of batteries | unit | sizing of PV, battery, balcony PV | dl-de/by-2-0 |
 | [ro-heat](#ro-heat) | transmission heat loss, window replacement year | building | heat pump sizing | see InfDB |
-| [Design outdoor temperatures](#design-outdoor-temperatures) | design outdoor temperature of 519 locations | reference location | heat pump sizing | MIT (tsib) |
+| [Design outdoor temperatures](#design-outdoor-temperatures) | design outdoor temperature and annual mean temperature | postcode | heat pump sizing | MIT (districtgenerator) |
 | [Standards and guidelines](#standards-and-guidelines) | calculation procedures and default values | – | heat pump and thermal storage sizing | © DIN / VDI |
 
 ## InfDB
@@ -83,10 +83,13 @@ ObjectTypeGenerator uses
 
 ## Design outdoor temperatures
 
-Design outdoor temperatures of 519 German reference locations with coordinates, from DIN EN 12831 Beiblatt 1
-([DIN EN 12831 Bbl. 1](references.md#din-en-12831-bbl1)), as compiled in tsib ([tsib](references.md#tsib), MIT
-licence). The file is `src/objecttypegenerator/data/din_en_12831/design_temperatures.csv`; the licence of tsib is
-shipped next to it.
+Design outdoor temperature, annual mean outdoor temperature, altitude and coordinates of 8,176 German postcodes
+after DIN/TS 12831-1, 6.3.1 ([DIN/TS 12831-1](references.md#din-ts-12831-1); DWD data 1995–2012). The standard
+ships these values on a CD-ROM; they are taken from districtgenerator
+([districtgenerator](references.md#districtgenerator), MIT licence), which names DIN/TS 12831-1 as their source,
+and have not yet been checked against the CD-ROM. The leading zeros of the postcodes were restored. The file is
+`src/objecttypegenerator/data/din_ts_12831/design_temperatures.csv`; the licence of districtgenerator is shipped next
+to it. The building's postcode comes from the InfDB (`basedata.buildings.postcode`).
 
 ## Standards and guidelines
 

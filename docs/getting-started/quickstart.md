@@ -34,7 +34,7 @@ reference = prepare_reference_data(          # once per session; calibrates all 
     load_census_tables(Path("additional-information")),
     load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())),
     load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd())),
-    load_design_temperatures(resolve_path("package:din_en_12831/design_temperatures.csv", Path.cwd())),
+    load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv", Path.cwd())),
     settings=settings,
 )
 

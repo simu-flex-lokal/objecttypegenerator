@@ -85,8 +85,9 @@ def load_construction_period_shares(path: Path) -> dict[ConstructionPeriod, floa
 
 def load_design_temperatures(path: Path) -> DesignTemperatures:
     try:
-        table = pd.read_csv(path, comment="#")
-        return DesignTemperatures(*(table[column].to_numpy(dtype=np.float64)
+        table = pd.read_csv(path, comment="#", dtype={"postcode": str})
+        return DesignTemperatures(tuple(table["postcode"]),
+                                  *(table[column].to_numpy(dtype=np.float64)
                                     for column in ("latitude", "longitude", "design_temperature_c")))
     except (OSError, KeyError, ValueError) as error:
         raise ParameterFileError(f"Cannot read design temperatures from {path}: {error}") from error
