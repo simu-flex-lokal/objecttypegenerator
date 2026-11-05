@@ -30,6 +30,7 @@ from objecttypegenerator.domain.arrays import FloatArray
 DEFAULT_DATABASE = Path.home() / ".open-MaStR" / "data" / "sqlite" / "open-mastr.db"
 SURVEY_END = pd.Timestamp("2025-03-31")
 MAX_HOUSEHOLD_PV_KW = 30.0
+RATIO_UPPER_QUANTILE = 0.999
 
 UNIT_ID, STORAGE_ID, LINKED_PV = "EinheitMastrNummer", "SpeMastrNummer", "GemeinsamRegistrierteSolareinheitMastrNummer"
 STORAGE_UNIT_ID, USABLE_CAPACITY = "MastrNummer", "NutzbareSpeicherkapazitaet"
@@ -61,7 +62,7 @@ def derive_mastr_distributions(
     directory = output_directory / ags if ags else output_directory
     samples = {
         PV_KWP_FILE: rooftop_pv_kwp(tables.solar, cutoff),
-        BATTERY_RATIO_FILE: battery_kwh_per_kwp(tables, cutoff),
+        BATTERY_RATIO_FILE: without_extreme_ratios(battery_kwh_per_kwp(tables, cutoff)),
         BALCONY_PV_KWP_FILE: balcony_pv_kwp(tables.solar, cutoff),
     }
     for file_name, values in samples.items():
@@ -108,6 +109,12 @@ def battery_kwh_per_kwp(tables: MastrTables, cutoff: pd.Timestamp = SURVEY_END) 
     linked = capacity.merge(pv, on=LINKED_PV)
     ratio = pd.to_numeric(linked[USABLE_CAPACITY], errors="coerce") / linked["pv_kw"]
     return ratio[np.isfinite(ratio) & (ratio > 0)].to_numpy(dtype=np.float64)
+
+
+def without_extreme_ratios(ratios: FloatArray) -> FloatArray:
+    """Drops the top of the ratios, which holds registration errors (up to 18,000 kWh/kWp). Sampling interpolates
+    between the quantiles, so a single such value would otherwise spoil the whole top interval."""
+    return ratios[ratios <= np.quantile(ratios, RATIO_UPPER_QUANTILE)] if len(ratios) else ratios
 
 
 def _household_rooftop_pv(solar: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:

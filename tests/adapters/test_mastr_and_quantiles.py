@@ -11,6 +11,7 @@ from objecttypegenerator.adapters.mastr_derive import (
     derive_mastr_distributions,
     read_mastr_tables,
     rooftop_pv_kwp,
+    without_extreme_ratios,
 )
 from objecttypegenerator.adapters.mastr_download import (
     MULTI_VALUE_FIELD,
@@ -183,6 +184,18 @@ def test_counts_only_apply_to_their_gemeinde(tmp_path):
 
     assert settings.technology_counts == {"05374040": {"pv": 954, "battery": 577}}
     assert with_derived_data(RunSettings(), tmp_path, "09185149").technology_counts == {"09185149": {}}
+
+
+def test_extreme_ratios_are_dropped():
+    ratios = np.append(np.linspace(0.5, 1.5, 9_999), 18_000.0)
+
+    kept = without_extreme_ratios(ratios)
+
+    assert kept.max() <= 1.5 and len(kept) == 9_990
+
+
+def test_no_ratios_stay_no_ratios():
+    assert len(without_extreme_ratios(np.array([]))) == 0
 
 
 def test_multi_value_field_gets_the_separator_of_open_mastr():

@@ -248,7 +248,7 @@ $$
 
 Dadurch variiert die Speichergröße nicht nur mit der PV-Leistung, sondern auch im Verhältnis zur PV-Anlage. In einer späteren Phase kann die Verteilung nach PV-Leistungsklassen und Gebäudetyp geschichtet werden.
 
-*Umsetzung:* Die Verteilung von $r$ kommt aus `derive-mastr`. Ohne MaStR-Datei gilt der Platzhalter $r = 1{,}0$ kWh/kWp (`sizing.battery_kwh_per_kwp`).
+*Umsetzung:* Die Verteilung von $r$ kommt aus `derive-mastr`, ohne das oberste Promille (Eingabefehler bis 18.000 kWh/kWp; wegen der Interpolation zwischen den Quantilen träfe ein einziger solcher Wert jede tausendste Batterie). Ohne MaStR-Datei gilt der Platzhalter $r = 1{,}0$ kWh/kWp (`sizing.battery_kwh_per_kwp`).
 
 **Offen – MaStR laden:** Mit dem PV-Fallback ist auch die Speicherkapazität zu klein: Median 6,6 kWh, MaStR Reichshof 9,6 kWh (577 Speicher bis 31.03.2025). Das Verhältnis passt mit ca. 1,0 kWh/kWp; zu klein ist nur die PV-Leistung (siehe Abschnitt 3). Die Anzahl passt: 641 Gebäude gegenüber 577 MaStR-Speichern.
 
