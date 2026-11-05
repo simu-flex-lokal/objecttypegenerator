@@ -50,3 +50,4 @@ class RunSettings:
     households: HouseholdSettings = field(default_factory=HouseholdSettings)
     calibration: CalibrationSettings = field(default_factory=CalibrationSettings)
     sizing: SizingSettings = field(default_factory=SizingSettings)
+    technology_counts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)  # Gemeinde → technology → units

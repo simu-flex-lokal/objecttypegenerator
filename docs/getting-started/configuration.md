@@ -48,6 +48,7 @@ objecttypegenerator:
 | `design_temperatures` | design outdoor temperatures per postcode ([heat pump](../technologies/heat-pump.md#design-heat-load)) |
 | `zensus_directory` | the Zensus 2022 CSV tables |
 | `derived_directory` | MaStR quantile files written by `objecttypegenerator derive-mastr`; where they exist they replace the size fallbacks |
+| `mastr_cutoff_date` | stock date of `derive-mastr`, default 31 March 2025 (end of the KfW 2025 survey); derive again after changing it |
 
 ## Households and construction years
 

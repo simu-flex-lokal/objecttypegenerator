@@ -1,4 +1,5 @@
-"""Bernoulli draws of technologies per building or household (PLANNING.md, section T, steps 5–6).
+"""Draws of technologies per building or household (PLANNING.md, section T, steps 5–6): Bernoulli draws, or exactly
+a given number of units where the count of a technology is known.
 
 Every unit (building or household) carries, per axis, the probability of each category: one-hot where the
 category is known, ``(q, 1 - q)`` for the tenure of a building with owner share q. The unit's probability
@@ -76,6 +77,7 @@ def distribute_technologies(
     units: Units,
     *,
     rng_for: Callable[[str], np.random.Generator],
+    counts: Mapping[str, int] | None = None,
 ) -> dict[str, Draw]:
     """Draws every technology in the given (dependency) order, each at its own unit level.
 
@@ -84,12 +86,14 @@ def distribute_technologies(
         rates: Calibrated rates of every ``CalibratedTechnology``.
         units: Category probabilities of buildings and households.
         rng_for: Independent random generator per technology name.
+        counts: Number of units per technology where it is known; the others are Bernoulli draws.
     """
     draws: dict[str, Draw] = {}
     for spec in specs:
         parents = {name: _at_level(draws[name], spec.unit, units.building_index) for name in parent_of(spec)}
         probability = technology_probability(spec, units.at(spec.unit), rates=rates, parents=parents)
-        draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name))
+        draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name),
+                                           count=(counts or {}).get(spec.name))
     return draws
 
 
@@ -120,12 +124,25 @@ def draw_technology(
     parents: Mapping[str, Draw],
     *,
     rng: np.random.Generator,
+    count: int | None = None,
 ) -> Draw:
-    """Bernoulli draw with the conditional probability implied by the technology's dependency."""
+    """Draw with the conditional probability implied by the technology's dependency: Bernoulli, or exactly ``count``
+    units weighted by that probability (fewer if not enough units are eligible)."""
     eligible, conditional = _conditional_on_parent(spec, probability, parents)
     if np.any(conditional > 1 + _PROBABILITY_SLACK):
         raise CalibrationError(f"{spec.name}: conditional probability {conditional.max():.3f} exceeds 1")
-    return Draw(eligible & (rng.random(len(probability)) < conditional), probability, spec.unit)
+    if count is None:
+        return Draw(eligible & (rng.random(len(probability)) < conditional), probability, spec.unit)
+    return Draw(_exactly(count, np.where(eligible, conditional, 0.0), rng), probability, spec.unit)
+
+
+def _exactly(count: int, weights: FloatArray, rng: np.random.Generator) -> BoolArray:
+    present = np.zeros(len(weights), dtype=bool)
+    candidates = np.flatnonzero(weights > 0)
+    if len(candidates):
+        present[rng.choice(candidates, size=min(count, len(candidates)), replace=False,
+                           p=weights[candidates] / weights[candidates].sum())] = True
+    return present
 
 
 def _conditional_on_parent(

@@ -82,6 +82,9 @@ uv run objecttypegenerator run --ags 09185149
 uv run objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/
 # MaStR size distributions (optional; otherwise the fallbacks from the config are used)
 uv run objecttypegenerator download-mastr && uv run objecttypegenerator derive-mastr
+# ... of one Gemeinde, stored in data/derived/<AGS>/ and preferred over the ones of Germany for it;
+# also fixes how many buildings get PV and a battery
+uv run objecttypegenerator derive-mastr --ags 05374040
 ```
 
 ### Results in the InfDB (and QGIS)

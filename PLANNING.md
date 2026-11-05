@@ -210,6 +210,8 @@ Für die Dimensionierung der Anlagen auf Gebäuden mit `pv_vorhanden = true` zie
 
 **Alternative**
 
+**Entscheidung 05.11.2026 – Anzahl und Verteilung je Gemeinde aus dem MaStR.** `derive-mastr --ags <AGS>` liest nur die Anlagen der Gemeinde und schreibt neben den Quantilen die Anzahl (`data/derived/<AGS>/mastr_counts.csv`). Liegt sie vor, werden genau so viele Gebäude ohne Zurücklegen gezogen, gewichtet mit der KfW-Wahrscheinlichkeit: Das MaStR bestimmt, wie viele, die KfW, welche. Ohne diese Dateien bleibt es bei der Bernoulli-Ziehung und der deutschlandweiten Verteilung. Grund: Reichshof hätte nach KfW 1.651 Gebäude mit PV (15,2 MW), das MaStR hat 954 Anlagen (8,8 MW). Ergebnis: 954 Anlagen, 8,7 MW, Median 8,9 kWp (MaStR 9,2 kWp). Die Übereinstimmung ist kein Nachweis, weil Anzahl und Größen aus denselben Daten stammen. Stichtag: `run.mastr_cutoff_date`.
+
 Im Projekt [eGon-data](https://egon-data.readthedocs.io/en/latest/_modules/egon/data/datasets/power_plants/pv_rooftop_buildings.html) werden MaStR-Daten direkt auf Gebäude verteilt. Der Ansatz ist nicht direkt nutzbar, aber mit entsprechendem Zeitaufwand adaptierbar.
 
 ---
@@ -249,6 +251,8 @@ Dadurch variiert die Speichergröße nicht nur mit der PV-Leistung, sondern auch
 *Umsetzung:* Die Verteilung von $r$ kommt aus `derive-mastr`. Ohne MaStR-Datei gilt der Platzhalter $r = 1{,}0$ kWh/kWp (`sizing.battery_kwh_per_kwp`).
 
 **Offen – MaStR laden:** Mit dem PV-Fallback ist auch die Speicherkapazität zu klein: Median 6,6 kWh, MaStR Reichshof 9,6 kWh (577 Speicher bis 31.03.2025). Das Verhältnis passt mit ca. 1,0 kWh/kWp; zu klein ist nur die PV-Leistung (siehe Abschnitt 3). Die Anzahl passt: 641 Gebäude gegenüber 577 MaStR-Speichern.
+
+**Entscheidung 05.11.2026 – Anzahl je Gemeinde aus dem MaStR (siehe Abschnitt 3).** Gezählt werden alle Speicher der Gemeinde in Betrieb (Reichshof 577), das Verhältnis $r$ kennt nur die mit einer Haushalts-PV-Anlage verknüpften (Reichshof 104). Ergebnis: 577 Speicher, 4,7 MWh, Median 7,3 kWh (MaStR 5,4 MWh, 9,6 kWh). Offen: $r$ wird unabhängig von der PV-Leistung gezogen, im MaStR sinkt es mit ihr.
 
 ---
 

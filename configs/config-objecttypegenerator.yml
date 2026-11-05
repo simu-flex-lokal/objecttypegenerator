@@ -22,6 +22,7 @@ objecttypegenerator:
         design_temperatures: "package:din_ts_12831/design_temperatures.csv"
         zensus_directory: "../additional-information"
         derived_directory: "../data/derived" # MaStR quantile files written by `objecttypegenerator derive-mastr`
+        mastr_cutoff_date: 2025-03-31 # MaStR stock date of derive-mastr; default: end of the KfW 2025 survey
     households:
         max_mean_household_size: 6.0 # more persons per household are treated as an InfDB artefact
         min_households_for_municipality: 50 # below: household-size shares of the Bundesland

@@ -19,9 +19,12 @@ import pandas as pd
 from objecttypegenerator.adapters.quantile_files import (
     BALCONY_PV_KWP_FILE,
     BATTERY_RATIO_FILE,
+    COUNTS_FILE,
     PV_KWP_FILE,
+    write_counts,
     write_quantiles,
 )
+from objecttypegenerator.application.technology_sizing import BATTERY, PV
 from objecttypegenerator.domain.arrays import FloatArray
 
 DEFAULT_DATABASE = Path.home() / ".open-MaStR" / "data" / "sqlite" / "open-mastr.db"
@@ -30,6 +33,7 @@ MAX_HOUSEHOLD_PV_KW = 30.0
 
 UNIT_ID, STORAGE_ID, LINKED_PV = "EinheitMastrNummer", "SpeMastrNummer", "GemeinsamRegistrierteSolareinheitMastrNummer"
 STORAGE_UNIT_ID, USABLE_CAPACITY = "MastrNummer", "NutzbareSpeicherkapazitaet"
+MUNICIPALITY = "Gemeindeschluessel"
 POWER, STATUS, COMMISSIONED = "Bruttoleistung", "EinheitBetriebsstatus", "Inbetriebnahmedatum"
 SOLAR_KIND, USAGE = "ArtDerSolaranlage", "Nutzungsbereich"
 IN_OPERATION, HOUSEHOLD = "In Betrieb", "Haushalt"
@@ -44,51 +48,71 @@ class MastrTables:
     storage_units: pd.DataFrame
 
 
-def derive_mastr_distributions(database: Path, output_directory: Path) -> dict[str, int]:
-    """Writes the three quantile files and returns the number of MaStR units behind each."""
-    tables = read_mastr_tables(database)
+def derive_mastr_distributions(
+    database: Path, output_directory: Path, ags: str | None = None, *, cutoff: pd.Timestamp = SURVEY_END
+) -> dict[str, int]:
+    """Writes the quantile files of Germany, or of one Gemeinde into ``<output_directory>/<ags>``, and returns the
+    number of MaStR units behind each. A kind of unit the Gemeinde does not have gets no file.
+
+    A Gemeinde also gets the counts of its PV units and batteries, which then fix how many are distributed. Batteries
+    are counted whether or not they are linked to a PV unit; the ratio below only knows the linked ones.
+    """
+    tables = read_mastr_tables(database, ags)
+    directory = output_directory / ags if ags else output_directory
     samples = {
-        PV_KWP_FILE: rooftop_pv_kwp(tables.solar),
-        BATTERY_RATIO_FILE: battery_kwh_per_kwp(tables),
-        BALCONY_PV_KWP_FILE: balcony_pv_kwp(tables.solar),
+        PV_KWP_FILE: rooftop_pv_kwp(tables.solar, cutoff),
+        BATTERY_RATIO_FILE: battery_kwh_per_kwp(tables, cutoff),
+        BALCONY_PV_KWP_FILE: balcony_pv_kwp(tables.solar, cutoff),
     }
     for file_name, values in samples.items():
-        write_quantiles(output_directory / file_name, values)
+        if len(values):
+            write_quantiles(directory / file_name, values)
+    if ags:
+        write_counts(directory / COUNTS_FILE, {PV: len(samples[PV_KWP_FILE]),
+                                               BATTERY: int(_in_operation_until(tables.storage, cutoff).sum())})
     return {file_name: len(values) for file_name, values in samples.items()}
 
 
-def read_mastr_tables(database: Path) -> MastrTables:
+def read_mastr_tables(database: Path, ags: str | None = None) -> MastrTables:
+    """Only the columns in use: the full export (millions of rows, about 75 columns) does not fit into memory."""
+    units, parameters = (f"WHERE {MUNICIPALITY} = ?", (ags,)) if ags else ("", ())
+    # storage_units has no Gemeinde of its own
+    storage_units = f"WHERE {STORAGE_UNIT_ID} IN (SELECT {STORAGE_ID} FROM storage_extended {units})" if ags else ""
     with sqlite3.connect(database) as connection:
         return MastrTables(
-            pd.read_sql("SELECT * FROM solar_extended", connection),
-            pd.read_sql("SELECT * FROM storage_extended", connection),
-            pd.read_sql("SELECT * FROM storage_units", connection),
+            pd.read_sql(f"SELECT {UNIT_ID}, {POWER}, {STATUS}, {COMMISSIONED}, {SOLAR_KIND}, {USAGE} "
+                        f"FROM solar_extended {units}", connection, params=parameters),
+            pd.read_sql(f"SELECT {STORAGE_ID}, {LINKED_PV}, {STATUS}, {COMMISSIONED} FROM storage_extended {units}",
+                        connection, params=parameters),
+            pd.read_sql(f"SELECT {STORAGE_UNIT_ID}, {USABLE_CAPACITY} FROM storage_units {storage_units}",
+                        connection, params=parameters),
         )
 
 
-def rooftop_pv_kwp(solar: pd.DataFrame) -> FloatArray:
-    return _household_rooftop_pv(solar)[POWER].to_numpy(dtype=np.float64)
+def rooftop_pv_kwp(solar: pd.DataFrame, cutoff: pd.Timestamp = SURVEY_END) -> FloatArray:
+    return _household_rooftop_pv(solar, cutoff)[POWER].to_numpy(dtype=np.float64)
 
 
-def balcony_pv_kwp(solar: pd.DataFrame) -> FloatArray:
-    plug_in = _in_operation_before_survey_end(solar) & _contains_any(solar[SOLAR_KIND], PLUG_IN_MARKERS)
+def balcony_pv_kwp(solar: pd.DataFrame, cutoff: pd.Timestamp = SURVEY_END) -> FloatArray:
+    plug_in = _in_operation_until(solar, cutoff) & _contains_any(solar[SOLAR_KIND], PLUG_IN_MARKERS)
     return solar.loc[plug_in, POWER].to_numpy(dtype=np.float64)
 
 
-def battery_kwh_per_kwp(tables: MastrTables) -> FloatArray:
+def battery_kwh_per_kwp(tables: MastrTables, cutoff: pd.Timestamp = SURVEY_END) -> FloatArray:
     """Usable storage capacity per kWp of the linked household rooftop PV unit."""
-    storage = tables.storage[_in_operation_before_survey_end(tables.storage)]
+    storage = tables.storage[_in_operation_until(tables.storage, cutoff)]
     capacity = storage.merge(tables.storage_units[[STORAGE_UNIT_ID, USABLE_CAPACITY]],
                              left_on=STORAGE_ID, right_on=STORAGE_UNIT_ID)
-    pv = _household_rooftop_pv(tables.solar)[[UNIT_ID, POWER]].rename(columns={UNIT_ID: LINKED_PV, POWER: "pv_kw"})
+    pv = _household_rooftop_pv(tables.solar, cutoff)[[UNIT_ID, POWER]]
+    pv = pv.rename(columns={UNIT_ID: LINKED_PV, POWER: "pv_kw"})
     linked = capacity.merge(pv, on=LINKED_PV)
     ratio = pd.to_numeric(linked[USABLE_CAPACITY], errors="coerce") / linked["pv_kw"]
     return ratio[np.isfinite(ratio) & (ratio > 0)].to_numpy(dtype=np.float64)
 
 
-def _household_rooftop_pv(solar: pd.DataFrame) -> pd.DataFrame:
+def _household_rooftop_pv(solar: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
     selected = (
-        _in_operation_before_survey_end(solar)
+        _in_operation_until(solar, cutoff)
         & _contains_any(solar[SOLAR_KIND], ROOFTOP_MARKERS)
         & (solar[USAGE] == HOUSEHOLD)
         & (pd.to_numeric(solar[POWER], errors="coerce") <= MAX_HOUSEHOLD_PV_KW)
@@ -96,9 +120,9 @@ def _household_rooftop_pv(solar: pd.DataFrame) -> pd.DataFrame:
     return solar[selected].assign(**{POWER: pd.to_numeric(solar.loc[selected, POWER])})
 
 
-def _in_operation_before_survey_end(units: pd.DataFrame) -> pd.Series:
+def _in_operation_until(units: pd.DataFrame, cutoff: pd.Timestamp) -> pd.Series:
     commissioned = pd.to_datetime(units[COMMISSIONED], errors="coerce")
-    return (units[STATUS] == IN_OPERATION) & (commissioned <= SURVEY_END)
+    return (units[STATUS] == IN_OPERATION) & (commissioned <= cutoff)
 
 
 def _contains_any(texts: pd.Series, markers: tuple[str, ...]) -> pd.Series:

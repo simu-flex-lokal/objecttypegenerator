@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -118,6 +120,29 @@ def test_heat_pump_size_does_not_depend_on_the_house_type(reference):
     both = sizes[0]["waermepumpe_vorhanden"] & sizes[1]["waermepumpe_vorhanden"]
     pd.testing.assert_series_equal(sizes[0].loc[both, "waermepumpe_leistung_kw"],
                                    sizes[1].loc[both, "waermepumpe_leistung_kw"])
+
+
+def test_technology_counts_fix_the_units_of_their_gemeinde_only(reference, result):
+    settings = replace(SETTINGS, technology_counts={RURAL: {"pv": 120, "battery": 50}})
+
+    counted = run_generation(synthetic_buildings(1_000, (RURAL, LARGE_CITY)), reference, settings)
+
+    in_rural = counted.buildings["gemeindeschluessel"] == RURAL
+    assert counted.buildings.loc[in_rural, "pv_vorhanden"].sum() == 120
+    assert counted.buildings.loc[in_rural, "batterie_vorhanden"].sum() == 50
+    assert counted.diagnostics.unplaced_units == 0
+    pd.testing.assert_frame_equal(counted.buildings[~in_rural].reset_index(drop=True),
+                                  result.buildings[result.buildings["gemeindeschluessel"] != RURAL]
+                                  .reset_index(drop=True))
+
+
+def test_units_without_an_eligible_building_are_reported(reference):
+    settings = replace(SETTINGS, technology_counts={RURAL: {"pv": 10, "battery": 30}})
+
+    counted = run_generation(synthetic_buildings(1_000, (RURAL,)), reference, settings)
+
+    assert counted.buildings["batterie_vorhanden"].sum() == 10
+    assert counted.diagnostics.unplaced_units == 20
 
 
 def test_postcodes_get_their_leading_zero_back():
