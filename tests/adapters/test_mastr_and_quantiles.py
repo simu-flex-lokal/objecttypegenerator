@@ -12,6 +12,11 @@ from objecttypegenerator.adapters.mastr_derive import (
     read_mastr_tables,
     rooftop_pv_kwp,
 )
+from objecttypegenerator.adapters.mastr_download import (
+    MULTI_VALUE_FIELD,
+    comma_separated_multi_values,
+    require_rows,
+)
 from objecttypegenerator.adapters.quantile_files import (
     BATTERY_RATIO_FILE,
     COUNTS_FILE,
@@ -25,6 +30,7 @@ from objecttypegenerator.adapters.quantile_files import (
 )
 from objecttypegenerator.application.settings import RunSettings, SizingSettings
 from objecttypegenerator.domain.categories import HouseType
+from objecttypegenerator.domain.errors import ObjectTypeGeneratorError
 from objecttypegenerator.domain.sizing import EmpiricalQuantiles
 
 ROOFTOP = "Bauliche Anlagen (Hausdach, Gebäude und Fassade)"
@@ -177,6 +183,32 @@ def test_counts_only_apply_to_their_gemeinde(tmp_path):
 
     assert settings.technology_counts == {"05374040": {"pv": 954, "battery": 577}}
     assert with_derived_data(RunSettings(), tmp_path, "09185149").technology_counts == {"09185149": {}}
+
+
+def test_multi_value_field_gets_the_separator_of_open_mastr():
+    units = pd.DataFrame({MULTI_VALUE_FIELD: ["710 711  3183", "711", None], "Hausnummer": ["112 1", "2", "3"]})
+
+    result = comma_separated_multi_values(units)
+
+    assert result[MULTI_VALUE_FIELD].tolist()[:2] == ["710,711,3183", "711"]
+    assert result["Hausnummer"].tolist() == ["112 1", "2", "3"]
+
+
+def test_units_without_the_multi_value_field_stay_as_they_are():
+    units = pd.DataFrame({"Hausnummer": ["112 1"]})
+
+    assert comma_separated_multi_values(units) is units
+
+
+def test_download_with_an_empty_table_is_an_error(tmp_path):
+    mastr_database(tmp_path / "mastr.db")
+    require_rows(tmp_path / "mastr.db")
+
+    with sqlite3.connect(tmp_path / "mastr.db") as connection:
+        connection.execute("DELETE FROM solar_extended")
+
+    with pytest.raises(ObjectTypeGeneratorError, match="solar_extended"):
+        require_rows(tmp_path / "mastr.db")
 
 
 def test_fallbacks_stay_without_derived_files(tmp_path):

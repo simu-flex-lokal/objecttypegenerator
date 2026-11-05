@@ -85,9 +85,9 @@ def run_command(arguments: argparse.Namespace) -> None:
 
 
 def download_mastr_command(arguments: argparse.Namespace) -> None:
-    from open_mastr import Mastr
+    from objecttypegenerator.adapters.mastr_download import download_mastr
 
-    Mastr().download(data=["solar", "storage"])
+    download_mastr()
 
 
 def derive_mastr_command(arguments: argparse.Namespace) -> None:
