@@ -74,12 +74,20 @@ def size_pv(
     distributions: Mapping[HouseType, Distribution],
     *,
     rng: np.random.Generator,
+    max_kwp: FloatArray | None = None,
 ) -> FloatArray:
-    """PV peak power in kWp, drawn per house type."""
+    """PV peak power in kWp, drawn per house type.
+
+    ``max_kwp`` caps the size at each building's roof potential; buildings whose cap is missing (NaN) or not
+    positive keep the drawn size, so a run without roof areas is unchanged.
+    """
     sizes = np.full(len(present), np.nan)
     for house_type, distribution in distributions.items():
         selected = present & (house_types == house_type)
         sizes[selected] = distribution.sample(int(selected.sum()), rng)
+    if max_kwp is not None:
+        capped = present & np.isfinite(max_kwp) & (max_kwp > 0)
+        sizes[capped] = np.minimum(sizes[capped], max_kwp[capped])
     return sizes
 
 

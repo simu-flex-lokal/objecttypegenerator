@@ -50,6 +50,25 @@ def test_pv_is_sized_with_the_distribution_of_its_house_type():
     assert sizes.tolist() == [5.0, 10.0]
 
 
+def test_pv_is_capped_at_the_roof_potential_where_given():
+    house_types = np.full(4, HouseType.EFH_ZFH)
+    distributions = {HouseType.EFH_ZFH: Fixed(8.0)}
+    max_kwp = np.array([4.0, 20.0, np.nan, 0.0])  # small roof, big roof, no roof, zero roof
+
+    sizes = size_pv(np.full(4, True), house_types, distributions, rng=RNG, max_kwp=max_kwp)
+
+    assert sizes.tolist() == [4.0, 8.0, 8.0, 8.0]
+
+
+def test_pv_sizes_are_unchanged_without_a_roof_cap():
+    house_types = np.array([HouseType.EFH_ZFH, HouseType.MFH])
+    distributions = {HouseType.EFH_ZFH: Fixed(5.0), HouseType.MFH: Fixed(12.0)}
+
+    sizes = size_pv(np.array([True, True]), house_types, distributions, rng=RNG, max_kwp=None)
+
+    assert sizes.tolist() == [5.0, 12.0]
+
+
 def test_battery_capacity_scales_with_pv_power():
     capacity = size_battery(np.array([True]), np.array([8.0]), Fixed(1.25), rng=RNG)
 
