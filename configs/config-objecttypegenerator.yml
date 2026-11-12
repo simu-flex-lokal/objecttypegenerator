@@ -5,7 +5,7 @@
 objecttypegenerator:
     database: # PostgreSQL/PostGIS of the InfDB; only used with --source infdb / --sink infdb
         host: localhost
-        port: 54329 # infdb-develop; infdb-demo is 54328
+        port: 54330 # infdb-simuflex; infdb-develop is 54329, infdb-demo is 54328
         name: infdb
         user: infdb_user
         password: "infdb"
