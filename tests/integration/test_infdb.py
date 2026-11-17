@@ -56,8 +56,8 @@ def test_transmission_heat_losses_come_from_ro_heat(engine):
 
 
 def test_roof_pv_potential_comes_from_the_solarkataster(engine):
-    if not sqlalchemy.inspect(engine).has_table("solarkataster_pv_import", schema="opendata"):
-        pytest.skip("Load the Solarkataster NRW for AGS first (hochlaufszenarien/db/import_solarkataster.py)")
+    if not sqlalchemy.inspect(engine).has_table("solarkataster_nrw_import", schema="opendata"):
+        pytest.skip("Import the Solarkataster NRW for AGS first (infdb-import source solarkataster-nrw)")
 
     buildings = InfdbBuildingSource(engine, input_schema="basedata").load(os.environ["AGS"])
 

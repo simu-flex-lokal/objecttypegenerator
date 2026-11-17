@@ -75,10 +75,10 @@ NRW suitable for PV, the installable power in kWp. It is derived from airborne l
 with shading by trees, neighbouring buildings and roof structures and an explicit module layout; strongly shaded and
 too small areas are left out. Each roof part carries the ALKIS building ID, which is the `objectid` of the InfDB.
 
-The importer of the AP 3.1 project (`hochlaufszenarien/db/import_solarkataster.py`) loads it per Gemeinde into
-`opendata.solarkataster_pv_dach` (roof parts) and `opendata.solarkataster_pv_import` (imported Gemeinden). Where
-both tables exist, the InfDB adapter adds `roof_pv_potential_kwp` per building: the sum over its roof parts, and 0
-for a building of an imported Gemeinde without any, which then has no suitable roof. See
+The infdb-import source `solarkataster-nrw` loads it per Gemeinde into `opendata.solarkataster_nrw_pv_dach` (roof
+parts) and `opendata.solarkataster_nrw_import` (imported Gemeinden). Where both tables exist, the InfDB adapter
+adds `roof_pv_potential_kwp` per building: the sum over its roof parts, and 0 for a building of an imported Gemeinde
+without any, which then has no suitable roof. See
 [rooftop PV](technologies/pv.md#fitting-to-the-roof).
 
 ## ro-heat

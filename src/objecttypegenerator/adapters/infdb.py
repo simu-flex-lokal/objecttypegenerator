@@ -51,7 +51,7 @@ class InfdbBuildingSource:
     """``BuildingSource`` reading ``basedata.buildings``, the 100 m Zensus cell values and, where the InfDB tool
     ro-heat has run, the transmission heat loss and window replacement year of each building
     (``<heat_loss_schema>.buildings_rc`` and ``buildings_refurbished_status``). Where the Solarkataster NRW is
-    loaded (``<opendata_schema>.solarkataster_pv_import``), it adds the installable rooftop PV per building."""
+    loaded (infdb-import source ``solarkataster-nrw``), it adds the installable rooftop PV per building."""
 
     def __init__(self, engine: sqlalchemy.Engine, *, input_schema: str, heat_loss_schema: str = "ro_heat",
                  opendata_schema: str = "opendata") -> None:
@@ -90,7 +90,7 @@ class InfdbBuildingSource:
     def _has_roof_pv_potential(self) -> bool:
         inspector = sqlalchemy.inspect(self._engine)
         return all(inspector.has_table(table, schema=self._opendata_schema)
-                   for table in ("solarkataster_pv_import", "solarkataster_pv_dach"))
+                   for table in ("solarkataster_nrw_import", "solarkataster_nrw_pv_dach"))
 
 
 class InfdbResultSink:
