@@ -51,7 +51,8 @@ def _pv_kwp(s: SizingInput) -> FloatArray:
     roof_potential_kwp = (s.outcome.buildings.roof_area_m2
                           * s.settings.pv_roof_usable_fraction * s.settings.pv_kwp_per_m2)
     return size_pv(s.draws[PV].present, s.outcome.house_types, s.settings.pv_kwp,
-                   rng=s.rng(f"size:{PV}"), max_kwp=roof_potential_kwp)
+                   rng=s.rng(f"size:{PV}"), max_kwp=roof_potential_kwp,
+                   class_edges_kwp=s.settings.pv_size_classes_kwp)
 
 
 def _battery_kwh(s: SizingInput) -> FloatArray:

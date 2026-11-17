@@ -50,7 +50,7 @@ def test_pv_is_sized_with_the_distribution_of_its_house_type():
     assert sizes.tolist() == [5.0, 10.0]
 
 
-def test_pv_is_capped_at_the_roof_potential_where_given():
+def test_pv_never_exceeds_the_roof_potential_where_given():
     house_types = np.full(4, HouseType.EFH_ZFH)
     distributions = {HouseType.EFH_ZFH: Fixed(8.0)}
     max_kwp = np.array([4.0, 20.0, np.nan, 0.0])  # small roof, big roof, no roof, zero roof
@@ -58,6 +58,41 @@ def test_pv_is_capped_at_the_roof_potential_where_given():
     sizes = size_pv(np.full(4, True), house_types, distributions, rng=RNG, max_kwp=max_kwp)
 
     assert sizes.tolist() == [4.0, 8.0, 8.0, 8.0]
+
+
+def test_pv_power_lost_on_small_roofs_moves_to_big_roofs():
+    """Half the roofs hold 6 kWp, half 40 kWp: the small roofs take small classes, the big roofs larger ones, and the
+    total stays n · mean of the distribution (11 kWp), where a plain cap would lose about 15 %."""
+    n = 4000
+    roof = np.where(np.arange(n) % 2 == 0, 6.0, 40.0)
+    house_types = np.full(n, HouseType.EFH_ZFH)
+
+    sizes = size_pv(np.full(n, True), house_types, {HouseType.EFH_ZFH: Uniform(2.0, 20.0)},
+                    rng=np.random.default_rng(1), max_kwp=roof)
+
+    assert np.all(sizes <= roof)
+    assert sizes.sum() == pytest.approx(n * 11.0, rel=0.02)
+    assert sizes[roof == 40.0].mean() > 11.0
+
+
+def test_pv_fills_the_roofs_as_far_as_possible_when_they_are_too_small():
+    n = 1000
+    roof = np.full(n, 5.0)
+
+    sizes = size_pv(np.full(n, True), np.full(n, HouseType.EFH_ZFH), {HouseType.EFH_ZFH: Uniform(2.0, 20.0)},
+                    rng=np.random.default_rng(2), max_kwp=roof)
+
+    assert np.all(sizes <= 5.0)
+    assert sizes.mean() > 4.0
+
+
+def test_pv_follows_its_distribution_where_no_roof_restricts_it():
+    n = 20000
+    sizes = size_pv(np.full(n, True), np.full(n, HouseType.EFH_ZFH), {HouseType.EFH_ZFH: Uniform(2.0, 20.0)},
+                    rng=np.random.default_rng(3), max_kwp=np.full(n, np.nan))
+
+    assert sizes.mean() == pytest.approx(11.0, rel=0.01)
+    assert np.mean(sizes <= 5.0) == pytest.approx(3.0 / 18.0, abs=0.01)
 
 
 def test_pv_sizes_are_unchanged_without_a_roof_cap():
