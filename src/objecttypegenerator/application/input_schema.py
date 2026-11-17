@@ -6,8 +6,8 @@ Optional columns: ``mean_household_size_cell`` and ``mean_dwelling_area_m2`` (va
 Zensus cell) and ``transmission_heat_loss_w_per_k`` (H_T = Σ U·A of the envelope, e.g. from the InfDB tool
 ro-heat; heat pumps stay unsized without it) and ``window_replacement_year`` (year the windows were last replaced,
 empty if never; airtightness of the heat-load ventilation) and ``roof_area_m2`` (roof surface of the building, e.g.
-the summed LoD2 RoofSurface area from the InfDB; caps the PV peak power at the roof potential, see
-``SizingSettings``; without it PV sizes are drawn uncapped). Rows without ``building_type`` are non-residential and
+the summed LoD2 RoofSurface area from the InfDB; PV systems are fitted to the roof potential, see
+``SizingSettings`` and ``fit_to_roofs``; without it PV sizes are drawn unrestricted). Rows without ``building_type`` are non-residential and
 skipped. Residential rows without occupants (missing or 0) are uninhabited and skipped as well: InfDB leaves
 ``occupants`` empty for buildings whose centroid lies in no 100 m Zensus cell.
 """
