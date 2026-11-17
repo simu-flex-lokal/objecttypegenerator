@@ -45,9 +45,20 @@ use the MaStR distribution for any analysis of PV power.
 
 ## Fitting to the roof
 
-With the optional input column `roof_area_m2` (summed LoD2 roof surfaces from the InfDB) each building has a roof
-potential \(R = \text{roof\_area\_m2} \cdot f \cdot e\) with the usable fraction \(f\)
-(`sizing.pv_roof_usable_fraction`, 0.4) and the module power \(e\) (`sizing.pv_kwp_per_m2`, 0.205 kWp/m²).
+Each building has a roof potential \(R\), the installable power on its roof in kWp:
+
+- the input column `roof_pv_potential_kwp` where given, from the [Solarkataster NRW](../data-sources.md#solarkataster-nrw)
+  (laser scan, shading, roof structures, module layout). \(R = 0\) means no suitable roof: the building gets no
+  rooftop PV, and the probabilities of the other buildings are scaled so that the expected number of PV buildings
+  stays the calibrated one;
+- otherwise \(R = \text{roof\_area\_m2} \cdot f \cdot e\) from the summed LoD2 roof surfaces with the usable
+  fraction \(f\) (`sizing.pv_roof_usable_fraction`, 0.4) and the module power \(e\) (`sizing.pv_kwp_per_m2`,
+  0.205 kWp/m²).
+
+In the rural municipality Reichshof the Solarkataster gives 56.5 MWp on the residential buildings, the roof-area
+formula 46.0 MWp; per building the Solarkataster is the median 1.3-fold, and 5 % of the buildings have no suitable
+roof.
+
 Simply cutting each drawn system at \(R\) would lose power: with the MaStR distribution about a fifth of the
 installed kWp in a rural municipality. The systems are therefore fitted to the roofs by size class:
 
@@ -62,11 +73,12 @@ installed kWp in a rural municipality. The systems are therefore fitted to the r
 
 No system exceeds its roof, and the total PV power of a house type stays what the distribution gives. Where the roofs
 are too small even for that, every building takes its largest possible class and the roofs are filled. Buildings
-without a roof area are not restricted, so a run without the column draws the sizes as before.
+without roof potential are not restricted, so a run without both columns draws the sizes as before.
 
 ## Limitations
 
-- Orientation and tilt are not used; the usable fraction \(f\) is one value for all roofs.
-- The share of full roofs indicates how tight \(f\) is: with \(f = 0.4\), close to half the systems in a rural
-  municipality fill their roof, and the size classes shift from 2–5 kWp towards 10–15 kWp.
+- Without the Solarkataster, orientation, tilt and shading are not used; the usable fraction \(f\) is one value
+  for all roofs and tight: with \(f = 0.4\), close to half the systems in a rural municipality fill their roof.
+- The Solarkataster covers NRW only and attributes garages and outbuildings to their own ALKIS buildings, not to the
+  house.
 - The MaStR distribution is national; regional differences in system size are not represented.

@@ -60,6 +60,7 @@ pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourse
 | `transmission_heat_loss_w_per_k` | optional, H_T = Σ U·A of the envelope in W/K (InfDB tool ro-heat); heat pumps stay unsized without it |
 | `window_replacement_year` | optional, year the windows were last replaced, empty if never (InfDB tool ro-heat); airtightness for the heat load |
 | `roof_area_m2` | optional, roof surface in m² (summed LoD2 RoofSurface from the InfDB); PV systems are fitted to the roof potential (`roof_area_m2 · pv_roof_usable_fraction · pv_kwp_per_m2`) by size class, see [rooftop PV](docs/technologies/pv.md#fitting-to-the-roof); unrestricted without it |
+| `roof_pv_potential_kwp` | optional, installable rooftop PV in kWp (Solarkataster NRW, added by the InfDB adapter where loaded); replaces the roof-area potential, 0 = no suitable roof and no rooftop PV, see [data sources](docs/data-sources.md#solarkataster-nrw) |
 
 ### Output
 

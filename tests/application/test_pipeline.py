@@ -143,6 +143,40 @@ def test_invalid_input_lists_every_problem(reference):
         run_generation(buildings, reference, SETTINGS)
 
 
+def test_buildings_without_suitable_roof_get_no_rooftop_pv(reference):
+    buildings = synthetic_buildings(1_000, (RURAL,))
+    buildings["roof_pv_potential_kwp"] = np.where(np.arange(len(buildings)) % 3 == 0, 0.0, 12.0)
+
+    out = run_generation(buildings, reference, SETTINGS).buildings
+
+    no_roof = out["building_objectid"].isin(buildings.loc[buildings["roof_pv_potential_kwp"] == 0, "objectid"])
+    assert out.loc[~no_roof, "pv_vorhanden"].any()
+    assert not out.loc[no_roof, "pv_vorhanden"].any()
+    assert out.loc[out["pv_vorhanden"], "pv_leistung_kwp"].le(12.0).all()
+
+
+def test_given_roof_pv_potential_wins_over_the_roof_area(reference):
+    buildings = synthetic_buildings(1_000, (RURAL,))
+    buildings["roof_area_m2"] = 50.0  # 50 m² · 0.4 · 0.205 kWp/m² = 4.1 kWp
+    buildings["roof_pv_potential_kwp"] = np.where(np.arange(len(buildings)) % 2 == 0, 6.0, np.nan)
+
+    out = run_generation(buildings, reference, SETTINGS).buildings.set_index("building_objectid")
+
+    potential = buildings.set_index("objectid")["roof_pv_potential_kwp"].reindex(out.index)
+    pv = out["pv_vorhanden"]
+    assert out.loc[pv & potential.eq(6.0), "pv_leistung_kwp"].le(6.0).all()
+    assert out.loc[pv & potential.eq(6.0), "pv_leistung_kwp"].gt(4.1 + 1e-9).any()
+    assert out.loc[pv & potential.isna(), "pv_leistung_kwp"].le(4.1 + 1e-9).all()
+
+
+def test_negative_roof_pv_potential_is_rejected(reference):
+    buildings = synthetic_buildings(10, (RURAL,))
+    buildings["roof_pv_potential_kwp"] = -1.0
+
+    with pytest.raises(InputValidationError, match="roof_pv_potential_kwp negative"):
+        run_generation(buildings, reference, SETTINGS)
+
+
 def test_implausible_household_counts_are_reestimated(reference):
     buildings = synthetic_buildings(10, (RURAL,))
     buildings.loc[0, ["occupants", "households"]] = [30, 1]

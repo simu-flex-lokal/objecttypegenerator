@@ -37,6 +37,11 @@ open-MaStR contributors: *open-mastr – a Python package to download and proces
 **[InfDB]**{#infdb}
 [Authors] ([year]): *InfDB.* [Description, URL to be added.]
 
+**[Solarkataster NRW]**{#solarkataster-nrw}
+Landesamt für Natur, Umwelt und Klima NRW (LANUK): *Solarkataster NRW: Potenzialdaten Dachflächen-Photovoltaik.*
+Stand 09/2024. Licence: Datenlizenz Deutschland – Zero – Version 2.0.
+<https://ckan.open.nrw/dataset/6b1af6af-cd03-4206-a323-894eae1aaf08>
+
 **[ro-heat]**{#ro-heat}
 [Authors] ([year]): *ro-heat, InfDB tool.* [Description, URL to be added.]
 

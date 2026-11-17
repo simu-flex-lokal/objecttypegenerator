@@ -5,9 +5,10 @@ from typing import Callable, Mapping
 
 import numpy as np
 
+from objecttypegenerator.application.input_schema import BuildingInputs
 from objecttypegenerator.application.outcome import MunicipalityOutcome
 from objecttypegenerator.application.settings import SizingSettings
-from objecttypegenerator.domain.arrays import FloatArray
+from objecttypegenerator.domain.arrays import BoolArray, FloatArray
 from objecttypegenerator.domain.draws import Draw
 from objecttypegenerator.domain.heat_load import DesignTemperatures, design_heat_load_kw, heated_areas_m2
 from objecttypegenerator.domain.hot_water import HotWaterDemand, hot_water_demand
@@ -47,11 +48,22 @@ def size_technologies(
     return sizes
 
 
+def roof_pv_potential_kwp(buildings: BuildingInputs, settings: SizingSettings) -> FloatArray:
+    """Installable rooftop PV per building in kWp: ``roof_pv_potential_kwp`` where given (e.g. Solarkataster NRW),
+    otherwise ``roof_area_m2 · pv_roof_usable_fraction · pv_kwp_per_m2``; NaN where neither is known."""
+    from_roof_area = buildings.roof_area_m2 * settings.pv_roof_usable_fraction * settings.pv_kwp_per_m2
+    given = buildings.roof_pv_potential_kwp
+    return np.where(np.isfinite(given), given, from_roof_area)
+
+
+def without_suitable_roof(buildings: BuildingInputs) -> BoolArray:
+    """Buildings whose given roof PV potential is 0: no suitable roof, so no rooftop PV."""
+    return buildings.roof_pv_potential_kwp == 0
+
+
 def _pv_kwp(s: SizingInput) -> FloatArray:
-    roof_potential_kwp = (s.outcome.buildings.roof_area_m2
-                          * s.settings.pv_roof_usable_fraction * s.settings.pv_kwp_per_m2)
     return size_pv(s.draws[PV].present, s.outcome.house_types, s.settings.pv_kwp,
-                   rng=s.rng(f"size:{PV}"), max_kwp=roof_potential_kwp,
+                   rng=s.rng(f"size:{PV}"), max_kwp=roof_pv_potential_kwp(s.outcome.buildings, s.settings),
                    class_edges_kwp=s.settings.pv_size_classes_kwp)
 
 
