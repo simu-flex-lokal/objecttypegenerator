@@ -7,7 +7,13 @@ from objecttypegenerator.domain.calibration import CalibrationSettings
 from objecttypegenerator.domain.categories import HouseType
 from objecttypegenerator.domain.construction_years import YearBounds
 from objecttypegenerator.domain.heat_load import Ventilation
-from objecttypegenerator.domain.sizing import BufferStorageRule, Distribution, Fixed, Uniform
+from objecttypegenerator.domain.sizing import (
+    PV_SIZE_CLASS_EDGES_KWP,
+    BufferStorageRule,
+    Distribution,
+    Fixed,
+    Uniform,
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,11 @@ class SizingSettings:
     pv_kwp: Mapping[HouseType, Distribution] = field(
         default_factory=lambda: {HouseType.EFH_ZFH: Uniform(3.0, 10.0), HouseType.MFH: Uniform(5.0, 20.0)}
     )
+    # Roof PV potential of a building = roof_area_m2 · usable_fraction · kwp_per_m2. Where a roof area is given
+    # (input column ``roof_area_m2``), the systems are fitted to the roofs by size class (``fit_to_roofs``).
+    pv_roof_usable_fraction: float = 0.4
+    pv_kwp_per_m2: float = 0.205
+    pv_size_classes_kwp: tuple[float, ...] = PV_SIZE_CLASS_EDGES_KWP
     battery_kwh_per_kwp: Distribution = field(default_factory=lambda: Fixed(1.0))
     balcony_pv_kwp: Distribution = field(default_factory=lambda: Fixed(0.8))
     heat_pump: HeatPumpSizing = field(default_factory=HeatPumpSizing)

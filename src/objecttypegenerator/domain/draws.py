@@ -76,6 +76,7 @@ def distribute_technologies(
     units: Units,
     *,
     rng_for: Callable[[str], np.random.Generator],
+    allowed: Mapping[str, BoolArray] | None = None,
 ) -> dict[str, Draw]:
     """Draws every technology in the given (dependency) order, each at its own unit level.
 
@@ -84,12 +85,15 @@ def distribute_technologies(
         rates: Calibrated rates of every ``CalibratedTechnology``.
         units: Category probabilities of buildings and households.
         rng_for: Independent random generator per technology name.
+        allowed: Per technology name, the units (at the technology's unit level) that can have it at all, e.g.
+            buildings with a suitable roof for rooftop PV. Missing names: every unit.
     """
     draws: dict[str, Draw] = {}
     for spec in specs:
         parents = {name: _at_level(draws[name], spec.unit, units.building_index) for name in parent_of(spec)}
         probability = technology_probability(spec, units.at(spec.unit), rates=rates, parents=parents)
-        draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name))
+        draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name),
+                                           allowed=(allowed or {}).get(spec.name))
     return draws
 
 
@@ -120,9 +124,17 @@ def draw_technology(
     parents: Mapping[str, Draw],
     *,
     rng: np.random.Generator,
+    allowed: BoolArray | None = None,
 ) -> Draw:
-    """Bernoulli draw with the conditional probability implied by the technology's dependency."""
+    """Bernoulli draw with the conditional probability implied by the technology's dependency.
+
+    Units outside ``allowed`` never get the technology. The conditional probabilities of the allowed units are
+    scaled up so that the expected number of units with the technology stays the calibrated one.
+    """
     eligible, conditional = _conditional_on_parent(spec, probability, parents)
+    if allowed is not None:
+        conditional = _scaled_to_keep_expectation(conditional, eligible, allowed)
+        eligible = eligible & allowed
     if np.any(conditional > 1 + _PROBABILITY_SLACK):
         raise CalibrationError(f"{spec.name}: conditional probability {conditional.max():.3f} exceeds 1")
     return Draw(eligible & (rng.random(len(probability)) < conditional), probability, spec.unit)
@@ -143,6 +155,12 @@ def _conditional_on_parent(
         case CalibratedTechnology(dependency=Independent()):
             return np.ones(len(probability), dtype=bool), probability
     raise TypeError(f"Unsupported technology specification: {spec!r}")
+
+
+def _scaled_to_keep_expectation(conditional: FloatArray, eligible: BoolArray, allowed: BoolArray) -> FloatArray:
+    expected = conditional[eligible].sum()
+    kept = conditional[eligible & allowed].sum()
+    return conditional * (expected / kept) if kept > 0 else conditional
 
 
 def _ratio(numerator: FloatArray, denominator: FloatArray) -> FloatArray:

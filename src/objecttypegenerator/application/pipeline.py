@@ -22,7 +22,7 @@ from objecttypegenerator.application.random_streams import RandomStreams
 from objecttypegenerator.application.reference_data import ReferenceData
 from objecttypegenerator.application.result_tables import building_table, household_table
 from objecttypegenerator.application.settings import RunSettings
-from objecttypegenerator.application.technology_sizing import HEAT_PUMP, size_technologies
+from objecttypegenerator.application.technology_sizing import HEAT_PUMP, PV, size_technologies, without_suitable_roof
 from objecttypegenerator.domain.arrays import IntArray
 from objecttypegenerator.domain.categories import (
     Axis,
@@ -86,7 +86,8 @@ def _distributed(
     units = _units(population, house_types=house_types, municipality_type=municipality_type,
                    periods=construction_period_of(years))
     draws = distribute_technologies(reference.technologies, reference.rates, units,
-                                    rng_for=lambda name: streams.for_step(f"draw:{name}"))
+                                    rng_for=lambda name: streams.for_step(f"draw:{name}"),
+                                    allowed={PV: ~without_suitable_roof(buildings)})
     return MunicipalityOutcome(buildings, population, house_types, municipality_type, years, draws)
 
 
