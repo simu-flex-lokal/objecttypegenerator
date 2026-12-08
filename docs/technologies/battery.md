@@ -36,7 +36,12 @@ C = P_\text{PV} \cdot r.
 The distribution of \(r\) is derived from the [Marktstammdatenregister](../references.md#mastr): storage units that
 are registered together with a PV unit (field `GemeinsamRegistrierteSolareinheitMastrNummer`), in operation and
 commissioned until 31 March 2025, with their `NutzbareSpeicherkapazitaet` divided by the `Bruttoleistung` of the
-linked PV unit. `derive-mastr` stores the quantiles of \(r\); each battery draws one value.
+linked PV unit. `derive-mastr` drops the top 0.1 % of \(r\), which holds registration errors (up to
+18,000 kWh/kWp), and stores the quantiles of the rest; each battery draws one value.
+
+**One Gemeinde.** `derive-mastr --ags <AGS>` also stores the number of batteries in operation in the Gemeinde,
+whether or not they are linked to a PV unit, and exactly that many buildings with PV get one (see
+[rooftop PV](pv.md#sizing)). The ratio \(r\) only knows the linked units, so it rests on far fewer of them.
 
 **Fallback.** Without the MaStR file \(r = 1.0\) kWh/kWp (`sizing.battery_kwh_per_kwp`), close to the typical
 ratio in the register.

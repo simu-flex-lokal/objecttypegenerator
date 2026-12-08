@@ -30,7 +30,7 @@ The repository contains everything a run needs except the buildings:
 | --- | --- |
 | `additional-information/` | Zensus 2022 tables 5000H-2002, 4000W-0016 and 3000G-1009 for all municipalities ([Data sources](../data-sources.md#zensus-2022-tables)) |
 | `src/objecttypegenerator/data/kfw/` | technology shares of the KfW-Energiewendebarometer 2025 and the construction period shares |
-| `src/objecttypegenerator/data/din_en_12831/` | design outdoor temperatures of 519 German reference locations |
+| `src/objecttypegenerator/data/din_ts_12831/` | design outdoor temperatures of 8,176 German postcodes (DIN/TS 12831-1) |
 | `configs/config-objecttypegenerator.yml` | the run configuration ([Configuration](configuration.md)) |
 
 Size distributions from the Marktstammdatenregister are not shipped; without them the tool uses documented

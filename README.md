@@ -35,7 +35,7 @@ reference = prepare_reference_data(                       # once; calibrates all
     load_census_tables(Path("additional-information")),
     load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())),
     load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd())),
-    load_design_temperatures(resolve_path("package:din_en_12831/design_temperatures.csv", Path.cwd())),
+    load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv", Path.cwd())),
     settings=settings,
 )
 result = run_generation(buildings_frame, reference, settings)
@@ -55,10 +55,11 @@ pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourse
 | `occupants` | persons (≥ 1; buildings without occupants are skipped as uninhabited) |
 | `households` | households (may be missing; implausible values are re-estimated) |
 | `construction_year` | InfDB class: `-1919`, `1919-1948`, …, `2011-2019`, `2020-` |
-| `latitude`, `longitude` | WGS84 (location for the DIN EN 12831 design outdoor temperature) |
+| `latitude`, `longitude` | WGS84 (location for the design outdoor temperature where the postcode is missing) |
 | `mean_household_size_cell`, `mean_dwelling_area_m2` | optional, values of the 100 m Zensus cell |
 | `transmission_heat_loss_w_per_k` | optional, H_T = Σ U·A of the envelope in W/K (InfDB tool ro-heat); heat pumps stay unsized without it |
 | `window_replacement_year` | optional, year the windows were last replaced, empty if never (InfDB tool ro-heat); airtightness for the heat load |
+| `postcode` | optional, postcode (with or without leading zero) for the DIN/TS 12831-1 design outdoor temperature |
 | `roof_area_m2` | optional, roof surface in m² (summed LoD2 RoofSurface from the InfDB); PV systems are fitted to the roof potential (`roof_area_m2 · pv_roof_usable_fraction · pv_kwp_per_m2`) by size class, see [rooftop PV](docs/technologies/pv.md#fitting-to-the-roof); unrestricted without it |
 | `roof_pv_potential_kwp` | optional, installable rooftop PV in kWp (Solarkataster NRW, added by the InfDB adapter where loaded); replaces the roof-area potential, 0 = no suitable roof and no rooftop PV, see [data sources](docs/data-sources.md#solarkataster-nrw) |
 
@@ -83,6 +84,9 @@ uv run objecttypegenerator run --ags 09185149
 uv run objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/
 # MaStR size distributions (optional; otherwise the fallbacks from the config are used)
 uv run objecttypegenerator download-mastr && uv run objecttypegenerator derive-mastr
+# ... of one Gemeinde, stored in data/derived/<AGS>/ and preferred over the ones of Germany for it;
+# also fixes how many buildings get PV and a battery
+uv run objecttypegenerator derive-mastr --ags 05374040
 ```
 
 ### Results in the InfDB (and QGIS)

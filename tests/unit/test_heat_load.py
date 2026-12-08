@@ -9,7 +9,8 @@ from objecttypegenerator.domain.heat_load import (
     heated_areas_m2,
 )
 
-LOCATIONS = DesignTemperatures(np.array([50.78, 54.32]), np.array([6.09, 10.12]), np.array([-12.0, -10.0]))
+LOCATIONS = DesignTemperatures(("52062", "24103", "82475"), np.array([50.78, 54.32, np.nan]),
+                               np.array([6.09, 10.12, np.nan]), np.array([-7.1, -9.9, -19.2]))
 
 
 def test_ventilation_heat_loss_of_100_square_metres():
@@ -41,15 +42,21 @@ def test_unknown_transmission_heat_loss_gives_no_heat_load():
     assert np.isnan(design_heat_load_kw(np.array([np.nan]), np.array([50.0]), np.array([32.0]))[0])
 
 
-def test_design_temperature_of_the_nearest_reference_location():
-    temperatures = LOCATIONS.nearest(np.array([50.9, 54.0]), np.array([6.2, 9.8]))
+def test_design_temperature_of_the_postcode_wins_over_the_location():
+    temperatures = LOCATIONS.of_buildings(("24103", "82475"), np.array([50.9, 50.9]), np.array([6.2, 6.2]))
 
-    assert temperatures.tolist() == [-12.0, -10.0]
+    assert temperatures.tolist() == [-9.9, -19.2]
 
 
-def test_buildings_far_from_every_reference_location_are_rejected():
+def test_buildings_without_listed_postcode_get_the_nearest_postcode_location():
+    temperatures = LOCATIONS.of_buildings(("", "99999"), np.array([50.9, 54.0]), np.array([6.2, 9.8]))
+
+    assert temperatures.tolist() == [-7.1, -9.9]
+
+
+def test_buildings_without_listed_postcode_far_from_every_postcode_location_are_rejected():
     with pytest.raises(InputValidationError):
-        LOCATIONS.nearest(np.array([40.0]), np.array([6.0]))
+        LOCATIONS.of_buildings(("",), np.array([40.0]), np.array([6.0]))
 
 
 def test_heated_area_is_households_times_the_dwelling_area_of_the_cell():

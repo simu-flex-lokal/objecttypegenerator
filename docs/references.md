@@ -50,9 +50,9 @@ Loga, T.; Stein, B.; Diefenbach, N.; Born, R. (2015): *Deutsche Wohngebäudetypo
 Verbesserung der Energieeffizienz von typischen Wohngebäuden.* 2nd edition. Darmstadt: Institut Wohnen und Umwelt
 (IWU).
 
-**[tsib]**{#tsib}
-Kotzur, L. et al.: *tsib – Time Series Initialization for Buildings.* Forschungszentrum Jülich, Institute of Energy
-and Climate Research. MIT licence. <https://github.com/FZJ-IEK3-VSA/tsib>
+**[districtgenerator]**{#districtgenerator}
+RWTH Aachen University, E.ON Energy Research Center, Institute for Energy Efficient Buildings and Indoor Climate:
+*districtgenerator.* MIT licence. <https://github.com/RWTH-EBC/districtgenerator>
 
 ## Standards, guidelines and regulations
 

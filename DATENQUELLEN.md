@@ -22,7 +22,7 @@ Beschreibt alle für den ObjectTypeGenerator relevanten Daten so, dass eine Meth
 | 12  | KfW-Energiewendebarometer 2026 Bericht     | Aktuelle Anteile, nur Grafiken und Text                | Deutschland                   | % Haushalte            | 2026       | `additional-information/` (PDF)   |
 | 13  | MiD 2023 Codepläne                         | Struktur der MiD-Haushalts- und Autodaten (ohne Werte) | Haushalt / Auto (Mikrodaten)  | Haushalt / Auto        | 2023       | `additional-information/` (XLSX)  |
 | 14  | InfDB-Tool ro-heat (`ro_heat.*`)           | Transmissionswärmeverlust und Sanierungsstand je Gebäude | Einzelgebäude               | Gebäude                | –          | InfDB (nach Lauf von ro-heat)     |
-| 15  | DIN EN 12831 Norm-Außentemperaturen        | Norm-Außentemperatur von 519 Referenzorten             | Referenzort (Koordinaten)     | °C                     | –          | Paket (`data/din_en_12831/`)      |
+| 15  | DIN/TS 12831-1 Norm-Außentemperaturen      | Norm-Außentemperatur und Jahresmittel je PLZ           | Postleitzahl                  | °C                     | –          | Paket (`data/din_ts_12831/`)      |
 
 Lizenz Zensus und MaStR: Datenlizenz Deutschland – Namensnennung 2.0.
 
@@ -336,6 +336,8 @@ InfDB-Tool (`tools/ro-heat`), läuft je Gemeinde: `bash tools/tools.sh -t ro-hea
 | `buildings_refurbished_status` | `construction_year`, `outer_wall`, `rooftop`, `window` | eigenes gezogenes Baujahr, Sanierungsjahr je Bauteil (= Baujahr, wenn nie saniert); `window` > Baujahr → `window_replacement_year` |
 | `annual_heating_demand`        | `heating:demand[kWh]`, `pmax`              | Jahresheizwärmebedarf und Höchstlast mit Wetter 2023 (ohne Lüftung)       |
 
-## 15 DIN EN 12831 – Norm-Außentemperaturen
+## 15 DIN/TS 12831-1 – Norm-Außentemperaturen je Postleitzahl
 
-`src/objecttypegenerator/data/din_en_12831/design_temperatures.csv`: Ort, PLZ, Koordinaten und Norm-Außentemperatur (−20 bis −10 °C) von 519 Referenzorten nach DIN EN 12831 Beiblatt 1. Übernommen aus tsib (`data/weatherdata/ISO12831/T_zones_Ger_final.csv`, MIT-Lizenz, `LICENSE-tsib.txt`).
+`src/objecttypegenerator/data/din_ts_12831/design_temperatures.csv`: Norm-Außentemperatur (−19,2 bis −6,6 °C), Jahresmitteltemperatur, Höhe und Koordinaten von 8.176 Postleitzahlen nach DIN/TS 12831-1:2020-04, 6.3.1 (DWD 1995–2012). Die Norm liefert die Werte auf CD-ROM, die nicht vorliegt (**noch zu beschaffen**). Übernommen aus dem districtgenerator der RWTH Aachen (EBC, `districtgenerator/data/site_data.txt`, Commit 43fcbf1, MIT-Lizenz, `LICENSE-districtgenerator.txt`), der DIN/TS 12831-1 als Quelle nennt. Änderungen: führende Nullen der Postleitzahlen ergänzt, Spalte `Zone` entfernt, Koordinaten auf 5 Nachkommastellen gerundet; 15 Postleitzahlen ohne Koordinaten. Die Postleitzahl des Gebäudes kommt aus `basedata.buildings.postcode` (Integer, ohne führende Null).
+
+Bis 28.10.2026: 519 Referenzorte nach DIN EN 12831 Beiblatt 1, übernommen aus tsib.

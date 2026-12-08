@@ -67,7 +67,7 @@ def _household_counts(households: int, profile: np.ndarray) -> np.ndarray:
 def synthetic_reference(settings: RunSettings) -> ReferenceData:
     technologies = load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd()))
     shares = load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd()))
-    design_temperatures = load_design_temperatures(resolve_path("package:din_en_12831/design_temperatures.csv",
+    design_temperatures = load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv",
                                                                 Path.cwd()))
     return prepare_reference_data(synthetic_census(), technologies, shares, design_temperatures, settings=settings)
 
@@ -90,6 +90,7 @@ def _buildings_of(ags: str, n: int, rng: np.random.Generator) -> pd.DataFrame:
         "construction_year": rng.choice(INFDB_YEAR_CLASSES, size=n),
         "latitude": 54.0,
         "longitude": 9.0,
+        "postcode": 25746,
         "mean_dwelling_area_m2": 90.0,
         "transmission_heat_loss_w_per_k": 150.0 * households,
     })

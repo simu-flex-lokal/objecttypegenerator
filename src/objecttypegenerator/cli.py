@@ -3,13 +3,12 @@
     objecttypegenerator run --config configs/config-objecttypegenerator.yml                 # InfDB → InfDB
     objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/  # no database
     objecttypegenerator download-mastr                                                      # open-mastr bulk
-    objecttypegenerator derive-mastr                                                        # quantile files
+    objecttypegenerator derive-mastr [--ags 05374040]                                       # quantile files
 """
 
 import argparse
 import logging
 import os
-from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
@@ -25,7 +24,7 @@ from objecttypegenerator.adapters.parameter_files import (
     load_run_configuration,
     load_technologies,
 )
-from objecttypegenerator.adapters.quantile_files import with_derived_distributions
+from objecttypegenerator.adapters.quantile_files import COUNTS_FILE, read_counts, with_derived_data
 from objecttypegenerator.adapters.zensus_csv import load_census_tables
 from objecttypegenerator.application.pipeline import Diagnostics, run_generation
 from objecttypegenerator.application.ports import BuildingSource, ResultSink
@@ -69,35 +68,39 @@ def _parser() -> argparse.ArgumentParser:
         .set_defaults(command=download_mastr_command)
     derive = commands.add_parser("derive-mastr", help="derive size quantiles from the open-mastr database")
     derive.add_argument("--database", type=Path, help="open-mastr SQLite file (default: open-mastr location)")
+    derive.add_argument("--ags", nargs="*", help="Gemeindeschlüssel to derive for (default: all of Germany)")
     derive.set_defaults(command=derive_mastr_command)
     return parser
 
 
 def run_command(arguments: argparse.Namespace) -> None:
     configuration = load_run_configuration(Path(arguments.config))
-    settings = replace(configuration.settings, sizing=with_derived_distributions(configuration.settings.sizing,
-                                                                                 configuration.derived_directory))
-    reference = _reference_data(configuration, settings)
+    reference = _reference_data(configuration, configuration.settings)
     source, sink = _source_and_sink(arguments, configuration)
     for ags in _municipalities(arguments, source):
+        settings = with_derived_data(configuration.settings, configuration.derived_directory, ags)
         result = run_generation(source.load(ags), reference, settings)
         _log_diagnostics(ags, result.diagnostics)
         sink.write(result, ags)
 
 
 def download_mastr_command(arguments: argparse.Namespace) -> None:
-    from open_mastr import Mastr
+    from objecttypegenerator.adapters.mastr_download import download_mastr
 
-    Mastr().download(data=["solar", "storage"])
+    download_mastr()
 
 
 def derive_mastr_command(arguments: argparse.Namespace) -> None:
     from objecttypegenerator.adapters.mastr_derive import DEFAULT_DATABASE, derive_mastr_distributions
 
     configuration = load_run_configuration(Path(arguments.config))
-    counts = derive_mastr_distributions(arguments.database or DEFAULT_DATABASE, configuration.derived_directory)
-    for file_name, units in counts.items():
-        LOG.info("%s: quantiles of %d MaStR units", file_name, units)
+    for ags in arguments.ags or [None]:
+        counts = derive_mastr_distributions(arguments.database or DEFAULT_DATABASE, configuration.derived_directory,
+                                            ags, cutoff=configuration.mastr_cutoff)
+        for file_name, units in counts.items():
+            LOG.info("%s %s: quantiles of %d MaStR units", ags or "Germany", file_name, units)
+        if ags:
+            LOG.info("%s: fixed counts %s", ags, read_counts(configuration.derived_directory / ags / COUNTS_FILE))
 
 
 def _reference_data(configuration: RunConfiguration, settings: RunSettings) -> ReferenceData:
@@ -163,6 +166,9 @@ def _log_diagnostics(ags: str, diagnostics: Diagnostics) -> None:
              "%d household counts re-estimated, %d house-type conflicts", ags, diagnostics.buildings,
              diagnostics.households, diagnostics.skipped_non_residential, diagnostics.skipped_uninhabited,
              diagnostics.reestimated_households, diagnostics.house_type_conflicts)
+    if diagnostics.unplaced_units:
+        LOG.warning("%s: %d units of fixed technology counts found no eligible building", ags,
+                    diagnostics.unplaced_units)
     if diagnostics.unsized_heat_pumps:
         LOG.warning("%s: %d heat pumps stay unsized: their buildings have no transmission heat loss "
                     "(run the InfDB tool ro-heat first)", ags, diagnostics.unsized_heat_pumps)

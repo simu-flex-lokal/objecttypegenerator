@@ -45,6 +45,7 @@ class Diagnostics:
     reestimated_households: int
     house_type_conflicts: int  # SFH/TH with ≥ 3 households or MFH/AB with ≤ 2 households
     unsized_heat_pumps: int  # heat pumps in buildings without transmission heat loss
+    unplaced_units: int = 0  # units of a fixed technology count without an eligible building
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ def run_generation(
     """Generates the Objekttypen of every Gemeinde contained in ``buildings``."""
     parsed = parse_buildings(buildings)
     outcomes = [generate_municipality(inputs, reference, settings) for inputs in parsed.by_municipality.values()]
-    return _result(outcomes, parsed)
+    return _result(outcomes, parsed, settings)
 
 
 def generate_municipality(
@@ -87,6 +88,7 @@ def _distributed(
                    periods=construction_period_of(years))
     draws = distribute_technologies(reference.technologies, reference.rates, units,
                                     rng_for=lambda name: streams.for_step(f"draw:{name}"),
+                                    counts=settings.technology_counts.get(buildings.ags),
                                     allowed={PV: ~without_suitable_roof(buildings)})
     return MunicipalityOutcome(buildings, population, house_types, municipality_type, years, draws)
 
@@ -108,17 +110,17 @@ def _units(
     return Units(buildings, households, index)
 
 
-def _result(outcomes: list[MunicipalityOutcome], parsed: ParsedInput) -> GenerationResult:
+def _result(outcomes: list[MunicipalityOutcome], parsed: ParsedInput, settings: RunSettings) -> GenerationResult:
     buildings = [building_table(outcome) for outcome in outcomes]
     households = [household_table(outcome) for outcome in outcomes]
     return GenerationResult(
         pd.concat(buildings, ignore_index=True) if buildings else pd.DataFrame(),
         pd.concat(households, ignore_index=True) if households else pd.DataFrame(),
-        _diagnostics(outcomes, parsed),
+        _diagnostics(outcomes, parsed, settings),
     )
 
 
-def _diagnostics(outcomes: list[MunicipalityOutcome], parsed: ParsedInput) -> Diagnostics:
+def _diagnostics(outcomes: list[MunicipalityOutcome], parsed: ParsedInput, settings: RunSettings) -> Diagnostics:
     return Diagnostics(
         buildings=sum(len(outcome.buildings) for outcome in outcomes),
         households=sum(len(outcome.population.households.persons) for outcome in outcomes),
@@ -127,12 +129,19 @@ def _diagnostics(outcomes: list[MunicipalityOutcome], parsed: ParsedInput) -> Di
         reestimated_households=sum(int(outcome.population.occupancy.reestimated.sum()) for outcome in outcomes),
         house_type_conflicts=sum(_house_type_conflicts(outcome) for outcome in outcomes),
         unsized_heat_pumps=sum(_unsized_heat_pumps(outcome) for outcome in outcomes),
+        unplaced_units=sum(_unplaced_units(outcome, settings) for outcome in outcomes),
     )
 
 
 def _house_type_conflicts(outcome: MunicipalityOutcome) -> int:
     by_dwellings = DWELLING_CLASS_HOUSE_TYPES[outcome.population.dwelling_class]
     return int(np.sum(by_dwellings != outcome.house_types))
+
+
+def _unplaced_units(outcome: MunicipalityOutcome, settings: RunSettings) -> int:
+    counts = settings.technology_counts.get(outcome.buildings.ags, {})
+    return sum(max(0, count - int(outcome.draws[name].present.sum()))
+               for name, count in counts.items() if name in outcome.draws)
 
 
 def _unsized_heat_pumps(outcome: MunicipalityOutcome) -> int:

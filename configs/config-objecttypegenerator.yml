@@ -5,7 +5,7 @@
 objecttypegenerator:
     database: # PostgreSQL/PostGIS of the InfDB; only used with --source infdb / --sink infdb
         host: localhost
-        port: 54329 # infdb-develop; infdb-demo is 54328
+        port: 54330 # infdb-simuflex; infdb-develop is 54329, infdb-demo is 54328
         name: infdb
         user: infdb_user
         password: "infdb"
@@ -19,9 +19,10 @@ objecttypegenerator:
         seed: 42 # base seed; every step and Gemeinde gets its own derived random stream
         technologies: "package:kfw/kfw_2025.yaml" # replace by a KfW 2026 file once the Tabellenband is published
         construction_period_shares: "package:kfw/construction_period_shares.yaml"
-        design_temperatures: "package:din_en_12831/design_temperatures.csv"
+        design_temperatures: "package:din_ts_12831/design_temperatures.csv"
         zensus_directory: "../additional-information"
         derived_directory: "../data/derived" # MaStR quantile files written by `objecttypegenerator derive-mastr`
+        mastr_cutoff_date: 2025-03-31 # MaStR stock date of derive-mastr; default: end of the KfW 2025 survey
     households:
         max_mean_household_size: 6.0 # more persons per household are treated as an InfDB artefact
         min_households_for_municipality: 50 # below: household-size shares of the Bundesland

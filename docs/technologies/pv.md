@@ -39,6 +39,11 @@ the distribution of `Bruttoleistung` as 1,001 quantiles in `data/derived/`. Each
 The MaStR does not record the building type, so the same distribution applies to single-family and multi-family
 houses.
 
+**One Gemeinde.** `objecttypegenerator derive-mastr --ags <AGS>` reads only the units of that Gemeinde and stores
+their distribution and their number in `data/derived/<AGS>/`. The number then fixes how many buildings get PV: exactly
+that many are drawn without replacement, weighted by the probability from the KfW shares. The MaStR decides how many,
+the KfW shares decide which. Without these files the Gemeinde uses the distribution of Germany and Bernoulli draws.
+
 **Fallback.** Without the MaStR file the peak power is drawn uniformly, \(P \sim \mathcal U(3, 10)\) kWp for
 EFH/ZFH and \(\mathcal U(5, 20)\) kWp for MFH (`sizing.pv_kwp`). This heuristic underestimates typical system sizes;
 use the MaStR distribution for any analysis of PV power.

@@ -1,7 +1,10 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from objecttypegenerator.application.input_schema import parse_buildings
 from objecttypegenerator.application.pipeline import run_generation
 from objecttypegenerator.application.settings import RunSettings
 from objecttypegenerator.domain.errors import InputValidationError
@@ -61,17 +64,17 @@ def test_sizes_exist_exactly_where_the_technology_is_present(result):
 
 
 def test_heat_pumps_cover_the_design_heat_load_and_hot_water(result):
-    """Per household H_T = 150 W/K and 90 m²; θ_e = −10 °C (Heide): H_V = 0.34 · n · 225 m³, so the heat load is
-    (150 + 76.5) W/K · 30 K = 6.80 kW before 1977 (n = 1), (150 + 38.25) W/K · 30 K = 5.65 kW until 1994
-    (n = 0.5) and (150 + 19.125) W/K · 30 K = 5.07 kW after (n = 0.25). Without blocking hours the daily heat for
-    hot water adds its mean over 24 h."""
+    """Per household H_T = 150 W/K and 90 m²; θ_e = −8.8 °C (25746 Heide): H_V = 0.34 · n · 225 m³, so the heat
+    load is (150 + 76.5) W/K · 28.8 K = 6.52 kW before 1977 (n = 1), (150 + 38.25) W/K · 28.8 K = 5.42 kW until
+    1994 (n = 0.5) and (150 + 19.125) W/K · 28.8 K = 4.87 kW after (n = 0.25). Without blocking hours the daily
+    heat for hot water adds its mean over 24 h."""
     heat_pumps = result.buildings[result.buildings["waermepumpe_vorhanden"]]
     households = result.households[result.households["building_objectid"].isin(heat_pumps["building_objectid"])]
     building_index = pd.Index(heat_pumps["building_objectid"]).get_indexer(households["building_objectid"])
 
     hot_water = hot_water_demand(households["personen"].to_numpy(), building_index, len(heat_pumps))
     heat_load_per_household = np.select([heat_pumps["baujahr"] >= 1995, heat_pumps["baujahr"] >= 1977],
-                                        [5.07375, 5.6475], 6.795)
+                                        [4.8708, 5.4216], 6.5232)
     expected = heat_load_per_household * heat_pumps["haushalte"] + hot_water.daily_kwh / 24
     np.testing.assert_allclose(heat_pumps["waermepumpe_leistung_kw"], expected)
 
@@ -117,6 +120,35 @@ def test_heat_pump_size_does_not_depend_on_the_house_type(reference):
     both = sizes[0]["waermepumpe_vorhanden"] & sizes[1]["waermepumpe_vorhanden"]
     pd.testing.assert_series_equal(sizes[0].loc[both, "waermepumpe_leistung_kw"],
                                    sizes[1].loc[both, "waermepumpe_leistung_kw"])
+
+
+def test_technology_counts_fix_the_units_of_their_gemeinde_only(reference, result):
+    settings = replace(SETTINGS, technology_counts={RURAL: {"pv": 120, "battery": 50}})
+
+    counted = run_generation(synthetic_buildings(1_000, (RURAL, LARGE_CITY)), reference, settings)
+
+    in_rural = counted.buildings["gemeindeschluessel"] == RURAL
+    assert counted.buildings.loc[in_rural, "pv_vorhanden"].sum() == 120
+    assert counted.buildings.loc[in_rural, "batterie_vorhanden"].sum() == 50
+    assert counted.diagnostics.unplaced_units == 0
+    pd.testing.assert_frame_equal(counted.buildings[~in_rural].reset_index(drop=True),
+                                  result.buildings[result.buildings["gemeindeschluessel"] != RURAL]
+                                  .reset_index(drop=True))
+
+
+def test_units_without_an_eligible_building_are_reported(reference):
+    settings = replace(SETTINGS, technology_counts={RURAL: {"pv": 10, "battery": 30}})
+
+    counted = run_generation(synthetic_buildings(1_000, (RURAL,)), reference, settings)
+
+    assert counted.buildings["batterie_vorhanden"].sum() == 10
+    assert counted.diagnostics.unplaced_units == 20
+
+
+def test_postcodes_get_their_leading_zero_back():
+    buildings = synthetic_buildings(3, (RURAL,)).assign(postcode=[1067, None, "01069"])
+
+    assert parse_buildings(buildings).by_municipality[RURAL].postcode == ("01067", "", "01069")
 
 
 def test_non_residential_buildings_are_skipped(reference):

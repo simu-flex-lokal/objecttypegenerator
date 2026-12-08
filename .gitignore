@@ -14,7 +14,7 @@ scratchpad/
 
 # Run outputs
 results/
-data/derived/*.csv
+data/derived/**/*.csv
 *.log
 .coverage
 

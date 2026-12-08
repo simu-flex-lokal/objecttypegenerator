@@ -8,6 +8,7 @@ from objecttypegenerator.domain.draws import (
     UnitAttributes,
     Units,
     distribute_technologies,
+    draw_technology,
     one_hot,
     unit_probability,
 )
@@ -115,6 +116,53 @@ def test_required_technology_keeps_its_unconditional_share():
     draws = distribute_technologies(specs, rates, units_with_two_households_each(200_000), rng_for=rng_for)
 
     assert draws["battery"].present.mean() == pytest.approx(0.035, abs=4 * np.sqrt(0.035 / 200_000))
+
+
+def test_fixed_count_places_exactly_that_many_units():
+    specs = [calibrated("pv"), calibrated("battery", dependency=Requires("pv"))]
+    rates = {"pv": PV_RATES, "battery": BATTERY_RATES}
+
+    draws = distribute_technologies(specs, rates, units_with_two_households_each(1_000), rng_for=rng_for,
+                                    counts={"pv": 100, "battery": 40})
+
+    assert draws["pv"].present.sum() == 100 and draws["battery"].present.sum() == 40
+    assert not np.any(draws["battery"].present & ~draws["pv"].present)
+
+
+def test_technology_without_a_count_stays_a_bernoulli_draw():
+    specs = [calibrated("pv"), calibrated("battery", dependency=Requires("pv"))]
+    rates = {"pv": PV_RATES, "battery": BATTERY_RATES}
+    units = units_with_two_households_each(1_000)
+
+    with_count = distribute_technologies(specs, rates, units, rng_for=rng_for, counts={"pv": 100})
+    without = distribute_technologies(specs, rates, units, rng_for=rng_for)
+
+    assert with_count["pv"].present.sum() == 100
+    assert with_count["battery"].present.sum() <= 100
+    assert not np.array_equal(with_count["pv"].present, without["pv"].present)
+
+
+def test_fixed_count_prefers_units_with_a_high_probability():
+    probability = np.array([0.9] * 100 + [0.01] * 100)
+
+    draw = draw_technology(calibrated("pv"), probability, {}, rng=np.random.default_rng(1), count=50)
+
+    assert draw.present[:100].sum() >= 45
+
+
+def test_fixed_count_is_capped_by_the_eligible_units():
+    pv = Draw(np.array([True, True, False, False]), np.full(4, 0.5), BUILDING)
+    spec = calibrated("battery", dependency=Requires("pv"))
+
+    draw = draw_technology(spec, np.full(4, 0.2), {"pv": pv}, rng=np.random.default_rng(1), count=3)
+
+    assert draw.present.tolist() == [True, True, False, False]
+
+
+def test_fixed_count_of_zero_places_nothing():
+    draw = draw_technology(calibrated("pv"), np.full(4, 0.5), {}, rng=np.random.default_rng(1), count=0)
+
+    assert not draw.present.any()
 
 
 def test_units_that_cannot_have_a_technology_never_get_it():

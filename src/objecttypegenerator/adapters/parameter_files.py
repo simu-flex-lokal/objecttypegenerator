@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from objecttypegenerator.adapters.mastr_derive import SURVEY_END
 from objecttypegenerator.application.settings import HeatPumpSizing, HouseholdSettings, RunSettings, SizingSettings
 from objecttypegenerator.domain.calibration import CalibrationSettings, Margin
 from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, canonical_axes, key_of
@@ -61,6 +62,7 @@ class RunConfiguration:
     design_temperatures_path: Path
     zensus_directory: Path
     derived_directory: Path
+    mastr_cutoff: pd.Timestamp
     input_schema: str
     heat_loss_schema: str
     output_schema: str
@@ -85,8 +87,9 @@ def load_construction_period_shares(path: Path) -> dict[ConstructionPeriod, floa
 
 def load_design_temperatures(path: Path) -> DesignTemperatures:
     try:
-        table = pd.read_csv(path, comment="#")
-        return DesignTemperatures(*(table[column].to_numpy(dtype=np.float64)
+        table = pd.read_csv(path, comment="#", dtype={"postcode": str})
+        return DesignTemperatures(tuple(table["postcode"]),
+                                  *(table[column].to_numpy(dtype=np.float64)
                                     for column in ("latitude", "longitude", "design_temperature_c")))
     except (OSError, KeyError, ValueError) as error:
         raise ParameterFileError(f"Cannot read design temperatures from {path}: {error}") from error
@@ -161,6 +164,7 @@ def _run_configuration(section: Mapping[str, Any], base: Path) -> RunConfigurati
         design_temperatures_path=resolve_path(run["design_temperatures"], base),
         zensus_directory=resolve_path(run["zensus_directory"], base),
         derived_directory=resolve_path(run["derived_directory"], base),
+        mastr_cutoff=pd.Timestamp(run.get("mastr_cutoff_date", SURVEY_END)),
         input_schema=data.get("input", {}).get("schema", "basedata"),
         heat_loss_schema=data.get("input", {}).get("heat_loss_schema", "ro_heat"),
         output_schema=data.get("output", {}).get("schema", "objecttypegenerator"),

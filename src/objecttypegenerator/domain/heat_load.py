@@ -47,25 +47,38 @@ class Ventilation:
 
 @dataclass(frozen=True)
 class DesignTemperatures:
-    """DIN EN 12831 design outdoor temperatures θ_e of reference locations (WGS84)."""
+    """DIN/TS 12831-1 design outdoor temperatures θ_e per postcode, with the postcode's location (WGS84; NaN where
+    unknown)."""
 
+    postcode: tuple[str, ...]
     latitude: FloatArray
     longitude: FloatArray
     temperature_c: FloatArray
 
-    def nearest(self, latitude: FloatArray, longitude: FloatArray) -> FloatArray:
-        """θ_e of the reference location nearest to each point; distances in degrees, as in tsib.
+    def of_buildings(self, postcodes: tuple[str, ...], latitude: FloatArray, longitude: FloatArray) -> FloatArray:
+        """θ_e of each building's postcode; buildings whose postcode is empty or not listed get the θ_e of the
+        nearest postcode location.
 
         Raises:
-            InputValidationError: If a point lies farther than 5° from every reference location (not in Germany).
+            InputValidationError: If such a building lies farther than 5° from every postcode location.
         """
+        row_of = {postcode: row for row, postcode in enumerate(self.postcode)}
+        rows = np.array([row_of.get(postcode, -1) for postcode in postcodes], dtype=np.int64)
+        unlisted = rows < 0
+        if unlisted.any():
+            rows[unlisted] = self._nearest_rows(latitude[unlisted], longitude[unlisted])
+        return self.temperature_c[rows]
+
+    def _nearest_rows(self, latitude: FloatArray, longitude: FloatArray) -> IntArray:
+        """Distances in degrees, as for the former reference locations from tsib."""
         distance = np.hypot(latitude[:, None] - self.latitude, longitude[:, None] - self.longitude)
+        distance = np.nan_to_num(distance, nan=np.inf)
         nearest = distance.argmin(axis=1)
         too_far = distance[np.arange(len(nearest)), nearest] > MAX_DISTANCE_TO_REFERENCE_DEGREES
         if too_far.any():
-            raise InputValidationError(f"{int(too_far.sum())} buildings lie farther than "
-                                       f"{MAX_DISTANCE_TO_REFERENCE_DEGREES}° from every DIN EN 12831 location")
-        return self.temperature_c[nearest]
+            raise InputValidationError(f"{int(too_far.sum())} buildings without listed postcode lie farther than "
+                                       f"{MAX_DISTANCE_TO_REFERENCE_DEGREES}° from every DIN/TS 12831-1 postcode")
+        return nearest
 
 
 def design_heat_load_kw(

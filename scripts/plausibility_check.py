@@ -13,8 +13,8 @@ the result tables go to ``results/``) and compares:
 """
 
 import argparse
-from dataclasses import replace
 from pathlib import Path
+from typing import Mapping
 
 import numpy as np
 import pandas as pd
@@ -27,7 +27,7 @@ from objecttypegenerator.adapters.parameter_files import (
     load_run_configuration,
     load_technologies,
 )
-from objecttypegenerator.adapters.quantile_files import with_derived_distributions
+from objecttypegenerator.adapters.quantile_files import with_derived_data
 from objecttypegenerator.adapters.zensus_csv import load_census_tables
 from objecttypegenerator.application.pipeline import GenerationResult, run_generation
 from objecttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
@@ -57,8 +57,7 @@ HOUSEHOLD_TECHNOLOGIES = {"electric_vehicle": "eauto_vorhanden", "balcony_pv": "
 def main() -> None:
     arguments = _parser().parse_args()
     configuration = load_run_configuration(arguments.config)
-    settings = replace(configuration.settings, sizing=with_derived_distributions(configuration.settings.sizing,
-                                                                                 configuration.derived_directory))
+    settings = with_derived_data(configuration.settings, configuration.derived_directory, arguments.ags)
     census = load_census_tables(configuration.zensus_directory)
     technologies = load_technologies(configuration.technologies_path)
     reference = prepare_reference_data(
@@ -71,7 +70,7 @@ def main() -> None:
 
     report_input(buildings, census, arguments.ags)
     report_population(result, census, reference, arguments.ags)
-    report_technologies(result, reference)
+    report_technologies(result, reference, settings.technology_counts.get(arguments.ags, {}))
     report_sizes(result)
     print(f"\nResult tables: {arguments.output.resolve()}")
 
@@ -117,7 +116,7 @@ def report_population(result: GenerationResult, census: CensusTables, reference:
     print(f"Gemeindetyp: {result.buildings['gemeindetyp'].iloc[0]}")
 
 
-def report_technologies(result: GenerationResult, reference: ReferenceData) -> None:
+def report_technologies(result: GenerationResult, reference: ReferenceData, counts: Mapping[str, int]) -> None:
     _title("Technology shares of households (generated / expected Σ H·p_t / KfW Alle / KfW Gemeindetyp)")
     expected = _expected_shares(result, reference)
     municipality_type = _municipality_type(result)
@@ -129,6 +128,9 @@ def report_technologies(result: GenerationResult, reference: ReferenceData) -> N
     for name, column in HOUSEHOLD_TECHNOLOGIES.items():
         _technology_row(name, float(result.households[column].mean()), expected.get(name), reference,
                         municipality_type)
+    for name, count in counts.items():
+        placed = int(result.buildings[BUILDING_TECHNOLOGIES[name]].sum())
+        print(f"{name}: count fixed by the MaStR at {count}, placed {placed} (the KfW shares above only weight who)")
     labels = result.households["objekttyp"].value_counts(normalize=True).head(8)
     print("\nmost frequent Objekttypen: "
           + ", ".join(f"{label} {100 * share:.1f} %" for label, share in labels.items()))
