@@ -10,6 +10,10 @@ depend on another one:
 
 Extra margins such as the Baualtersklasse (E2) need no field of their own: a technology's axes are the
 union of its margin axes.
+
+A calibrated technology can have its probability set per category of one axis after the calibration
+(``FixedProbability``), e.g. a heat pump in every EFH/ZFH for a scenario. The other categories keep their
+calibrated probability, so the share of all households no longer equals ``total``.
 """
 
 from dataclasses import dataclass, field
@@ -48,18 +52,36 @@ Dependency = Independent | Requires | ExcludedBy
 
 
 @dataclass(frozen=True)
+class FixedProbability:
+    """Probability of the technology per category of ``axis``, replacing the calibrated one in those categories."""
+
+    axis: Axis
+    probabilities: tuple[tuple[int, float], ...]
+
+    def __post_init__(self) -> None:
+        for category, probability in self.probabilities:
+            if not 0 <= category < self.axis.size:
+                raise ParameterError(f"{self.axis.value}: unknown category {category}")
+            if not 0 <= probability <= 1:
+                raise ParameterError(f"{self.axis.value}: a fixed probability must lie in [0, 1]")
+
+
+@dataclass(frozen=True)
 class CalibratedTechnology:
     name: str
     unit: UnitLevel
     total: float
     margins: tuple[Margin, ...]
     dependency: Dependency = field(default_factory=Independent)
+    fixed: FixedProbability | None = None
 
     def __post_init__(self) -> None:
         if not 0 < self.total < 1:
             raise ParameterError(f"{self.name}: the share of all households must lie in (0, 1)")
         if not self.margins:
             raise ParameterError(f"{self.name}: at least one margin is required")
+        if self.fixed is not None and not isinstance(self.dependency, Independent):
+            raise ParameterError(f"{self.name}: a fixed probability needs a technology without dependency")
 
     @property
     def axes(self) -> tuple[Axis, ...]:

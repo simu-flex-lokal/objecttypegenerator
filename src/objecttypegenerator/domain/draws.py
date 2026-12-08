@@ -19,6 +19,7 @@ from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
     FixedConditionalTechnology,
+    FixedProbability,
     Independent,
     Requires,
     TechnologySpec,
@@ -110,10 +111,21 @@ def technology_probability(
 ) -> FloatArray:
     """Unconditional probability p_t of every unit."""
     match spec:
+        case CalibratedTechnology(fixed=FixedProbability() as fixed):
+            return with_fixed_probability(unit_probability(rates[spec.name], units), fixed, units)
         case CalibratedTechnology():
             return unit_probability(rates[spec.name], units)
         case FixedConditionalTechnology():
             return parents[spec.prerequisite].probability * spec.probability
+
+
+def with_fixed_probability(probability: FloatArray, fixed: FixedProbability, units: UnitAttributes) -> FloatArray:
+    """Mixes the fixed probabilities in by each unit's share of their categories (one-hot: replaces them)."""
+    shares = units.shares[fixed.axis]
+    result = probability.copy()
+    for category, value in fixed.probabilities:
+        result += shares[:, category] * (value - probability)
+    return result
 
 
 def unit_probability(rates: AxisTensor, units: UnitAttributes) -> FloatArray:

@@ -24,6 +24,7 @@ from objecttypegenerator.domain.technologies import (
     Dependency,
     ExcludedBy,
     FixedConditionalTechnology,
+    FixedProbability,
     Independent,
     Requires,
     TechnologySpec,
@@ -128,7 +129,23 @@ def _technology(name: str, entry: Mapping[str, Any]) -> TechnologySpec:
     if "conditional_probability" in entry:
         return FixedConditionalTechnology(name, unit, entry["requires"], entry["conditional_probability"] / PERCENT)
     margins = tuple(_margin(margin) for margin in entry["margins"])
-    return CalibratedTechnology(name, unit, entry["all"] / PERCENT, margins, _dependency(entry))
+    return CalibratedTechnology(name, unit, entry["all"] / PERCENT, margins, _dependency(entry),
+                                _fixed_probability(entry.get("fixed_probability")))
+
+
+def _fixed_probability(entry: Mapping[str, Any] | None) -> FixedProbability | None:
+    """``{<axis>: {<category>: <percent>, ...}}`` with exactly one axis."""
+    if entry is None:
+        return None
+    if len(entry) != 1:
+        raise ValueError("fixed_probability takes exactly one axis")
+    (axis_name, values), = entry.items()
+    axis = Axis(axis_name)
+    by_key = {key_of(category): category for category in axis.categories}
+    unknown = set(values) - by_key.keys()
+    if unknown:
+        raise ValueError(f"fixed_probability: unknown {axis_name} categories {sorted(unknown)}")
+    return FixedProbability(axis, tuple((int(by_key[key]), float(value) / PERCENT) for key, value in values.items()))
 
 
 def _dependency(entry: Mapping[str, Any]) -> Dependency:

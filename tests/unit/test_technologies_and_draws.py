@@ -10,6 +10,7 @@ from objecttypegenerator.domain.draws import (
     distribute_technologies,
     draw_technology,
     one_hot,
+    technology_probability,
     unit_probability,
 )
 from objecttypegenerator.domain.errors import CalibrationError, ParameterError
@@ -17,6 +18,7 @@ from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
     FixedConditionalTechnology,
+    FixedProbability,
     Requires,
     UnitLevel,
     distribution_order,
@@ -61,6 +63,36 @@ def units_with_two_households_each(n_buildings: int) -> Units:
 
 def rng_for(name: str) -> np.random.Generator:
     return np.random.default_rng(len(name))
+
+
+def test_fixed_probability_replaces_the_calibrated_one_in_its_category():
+    fixed = FixedProbability(Axis.HOUSE_TYPE, ((HouseType.EFH_ZFH, 1.0),))
+    spec = CalibratedTechnology("heat_pump", BUILDING, 0.16, (GROUP_MARGIN,), fixed=fixed)
+    units = UnitAttributes({
+        Axis.HOUSE_TYPE: one_hot(np.array([HouseType.EFH_ZFH, HouseType.MFH]), 2),
+        Axis.TENURE: np.tile([0.5, 0.5], (2, 1)),
+    })
+
+    probability = technology_probability(spec, units, rates={"heat_pump": PV_RATES}, parents={})
+
+    assert probability.tolist() == pytest.approx([1.0, 0.075])
+
+
+def test_fixed_probability_of_one_places_the_technology_in_every_unit_of_the_category():
+    fixed = FixedProbability(Axis.HOUSE_TYPE, ((HouseType.MFH, 1.0),))
+    spec = CalibratedTechnology("heat_pump", BUILDING, 0.16, (GROUP_MARGIN,), fixed=fixed)
+
+    draws = distribute_technologies([spec], {"heat_pump": PV_RATES}, units_with_two_households_each(500),
+                                    rng_for=rng_for)
+
+    assert draws["heat_pump"].present.all()
+
+
+def test_fixed_probability_needs_an_independent_technology():
+    fixed = FixedProbability(Axis.HOUSE_TYPE, ((HouseType.MFH, 1.0),))
+
+    with pytest.raises(ParameterError, match="fixed probability"):
+        CalibratedTechnology("battery", BUILDING, 0.16, (GROUP_MARGIN,), Requires("pv"), fixed)
 
 
 def test_owner_share_mixes_the_owner_and_tenant_rates():

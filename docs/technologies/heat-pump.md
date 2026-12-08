@@ -36,6 +36,11 @@ the construction period is assumed independent of the other characteristics, \(N
 class 1980–2009 is split by years. With these weights the published period shares average to 9.9 % instead of 8 %,
 so the period margin is scaled by 0.81 to the national share (from 2002: 33 % → about 27 %).
 
+**Fixed probability for scenarios.** `fixed_probability` in the technology file sets the probability of one axis'
+categories after the IPF, e.g. `fixed_probability: {house_type: {efh_zfh: 100}}` gives every EFH/ZFH a heat pump.
+The other categories keep their calibrated probability, and sizing and the thermal storage
+(`conditional_probability: 100`) run unchanged. The share of all households then exceeds `all`.
+
 ## Sizing
 
 The heating power follows VDI 4645 ([VDI 4645](../references.md#vdi-4645), section 8.6, equation 5): on the design

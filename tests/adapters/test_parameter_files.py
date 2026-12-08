@@ -83,6 +83,34 @@ def test_margin_values_follow_the_listed_axis_order(tmp_path):
     assert margin.shares[HouseType.MFH, Tenure.OWNER] == pytest.approx(0.30)
 
 
+def test_fixed_probability_is_read_per_category(tmp_path):
+    path = tmp_path / "kfw.yaml"
+    path.write_text(
+        "technologies:\n  heat_pump:\n    unit: building\n    all: 10\n    margins:\n"
+        "      - axes: [house_type]\n        values: {efh_zfh: 12, mfh: 6}\n"
+        "    fixed_probability: {house_type: {efh_zfh: 100}}\n",
+        encoding="utf-8",
+    )
+
+    fixed = load_technologies(path)[0].fixed
+
+    assert fixed is not None and fixed.axis is Axis.HOUSE_TYPE
+    assert fixed.probabilities == ((HouseType.EFH_ZFH, 1.0),)
+
+
+def test_fixed_probability_with_an_unknown_category_is_reported(tmp_path):
+    path = tmp_path / "kfw.yaml"
+    path.write_text(
+        "technologies:\n  heat_pump:\n    unit: building\n    all: 10\n    margins:\n"
+        "      - axes: [house_type]\n        values: {efh_zfh: 12, mfh: 6}\n"
+        "    fixed_probability: {house_type: {sfh: 100}}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ParameterFileError, match="sfh"):
+        load_technologies(path)
+
+
 def test_missing_category_is_reported(tmp_path):
     path = tmp_path / "kfw.yaml"
     path.write_text(

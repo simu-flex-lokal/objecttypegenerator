@@ -9,6 +9,9 @@
 #             construction_period
 #   requires / excluded_by: extension E1 (Voraussetzung) / E3 (Ausschluss)
 #   conditional_probability: E1 without a KfW value, p(t | prerequisite) set directly
+#   fixed_probability: optional, {<axis>: {<category>: percent}} for one axis; sets the probability of
+#             those categories after the IPF, e.g. {house_type: {efh_zfh: 100}} for a heat pump in
+#             every EFH/ZFH (scenarios); only for technologies without requires/excluded_by
 source:
   name: KfW-Energiewendebarometer 2025
   survey_end: 2025-03-31
