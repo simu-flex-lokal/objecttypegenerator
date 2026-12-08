@@ -6,9 +6,14 @@ Optional columns: ``mean_household_size_cell`` and ``mean_dwelling_area_m2`` (va
 Zensus cell) and ``transmission_heat_loss_w_per_k`` (H_T = Σ U·A of the envelope, e.g. from the InfDB tool
 ro-heat; heat pumps stay unsized without it) and ``window_replacement_year`` (year the windows were last replaced,
 empty if never; airtightness of the heat-load ventilation) and ``postcode`` (for the design outdoor temperature;
-without it, or for postcodes not listed, the nearest listed postcode location counts). Rows without
-``building_type`` are non-residential and skipped. Residential rows without occupants (missing or 0) are uninhabited
-and skipped as well: InfDB leaves ``occupants`` empty for buildings whose centroid lies in no 100 m Zensus cell.
+without it, or for postcodes not listed, the nearest listed postcode location counts) and ``roof_area_m2`` (roof
+surface of the building, e.g. the summed LoD2 RoofSurface area from the InfDB) and ``roof_pv_potential_kwp``
+(installable rooftop PV in kWp, e.g. from the Solarkataster NRW; 0 = no suitable roof, so no rooftop PV). The roof
+potential of a building is ``roof_pv_potential_kwp`` where given, otherwise ``roof_area_m2`` times the factors in
+``SizingSettings``; PV systems are fitted to it (``fit_to_roofs``). Without both, PV sizes are drawn unrestricted.
+Rows without ``building_type`` are non-residential and skipped. Residential rows without occupants (missing or 0) are
+uninhabited and skipped as well: InfDB leaves ``occupants`` empty for buildings whose centroid lies in no 100 m Zensus
+cell.
 """
 
 from dataclasses import dataclass
@@ -24,7 +29,7 @@ from objecttypegenerator.domain.errors import InputValidationError
 REQUIRED_COLUMNS = ("objectid", "gemeindeschluessel", "building_type", "occupants", "households",
                     "construction_year", "latitude", "longitude")
 OPTIONAL_COLUMNS = ("mean_household_size_cell", "mean_dwelling_area_m2", "transmission_heat_loss_w_per_k",
-                    "window_replacement_year", "postcode")
+                    "window_replacement_year", "postcode", "roof_area_m2", "roof_pv_potential_kwp")
 AGS_PATTERN = r"\d{8}"
 
 
@@ -45,6 +50,8 @@ class BuildingInputs:
     transmission_heat_loss_w_per_k: FloatArray
     window_replacement_year: FloatArray
     postcode: tuple[str, ...]
+    roof_area_m2: FloatArray
+    roof_pv_potential_kwp: FloatArray
 
     def __len__(self) -> int:
         return len(self.objectid)
@@ -87,6 +94,8 @@ def _inhabited(frame: pd.DataFrame) -> pd.Series:
 
 def schema_problems(frame: pd.DataFrame) -> list[str]:
     heat_loss = _optional_numbers(frame, "transmission_heat_loss_w_per_k")
+    roof_area = _optional_numbers(frame, "roof_area_m2")
+    roof_pv = _optional_numbers(frame, "roof_pv_potential_kwp")
     checks = {
         "duplicate objectid": frame["objectid"].duplicated(),
         "gemeindeschluessel is not an 8-digit AGS": ~frame["gemeindeschluessel"].astype(str).str.fullmatch(
@@ -96,6 +105,8 @@ def schema_problems(frame: pd.DataFrame) -> list[str]:
         "unknown construction_year class": ~frame["construction_year"].isin(INFDB_YEAR_CLASSES),
         "latitude/longitude missing": frame["latitude"].isna() | frame["longitude"].isna(),
         "transmission_heat_loss_w_per_k not positive": pd.Series(heat_loss <= 0, index=frame.index),
+        "roof_area_m2 negative": pd.Series(roof_area < 0, index=frame.index),
+        "roof_pv_potential_kwp negative": pd.Series(roof_pv < 0, index=frame.index),
     }
     return [f"{description}: {_examples(frame, invalid)}" for description, invalid in checks.items() if invalid.any()]
 
@@ -120,6 +131,8 @@ def _inputs(ags: str, frame: pd.DataFrame) -> BuildingInputs:
         transmission_heat_loss_w_per_k=_optional_numbers(frame, "transmission_heat_loss_w_per_k"),
         window_replacement_year=_optional_numbers(frame, "window_replacement_year"),
         postcode=_postcodes(frame),
+        roof_area_m2=_optional_numbers(frame, "roof_area_m2"),
+        roof_pv_potential_kwp=_optional_numbers(frame, "roof_pv_potential_kwp"),
     )
 
 

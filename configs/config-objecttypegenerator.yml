@@ -37,6 +37,10 @@ objecttypegenerator:
         pv_kwp:
             efh_zfh: {uniform: [3, 10]}
             mfh: {uniform: [5, 20]}
+        # Roof potential = roof_area_m2 · usable fraction · kWp per m²; PV systems are fitted to it by size class.
+        pv_roof_usable_fraction: 0.4
+        pv_kwp_per_m2: 0.205 # module power per m² (Agora Energiewende)
+        pv_size_classes_kwp: [0, 1, 2, 5, 10, 15, 20, 30] # class edges; 30 kWp = household limit of the MaStR filter
         battery_kwh_per_kwp: {fixed: 1.0} # placeholder; PLANNING.md derives the ratio from MaStR
         balcony_pv_kwp: {fixed: 0.8} # placeholder; 800 W feed-in limit
         heat_pump: # DIN EN 12831-1 section 8 heat load plus hot water after VDI 4645 (PLANNING.md, section 5)

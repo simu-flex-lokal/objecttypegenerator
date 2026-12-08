@@ -129,7 +129,7 @@ def test_run_configuration_reads_the_database_connection():
     database = load_run_configuration(CONFIG).database
 
     assert isinstance(database, DatabaseSettings)
-    assert (database.host, database.port, database.name) == ("localhost", 54329, "infdb")
+    assert (database.host, database.port, database.name) == ("localhost", 54330, "infdb")
 
 
 def test_run_configuration_without_database_section_has_no_connection(tmp_path):

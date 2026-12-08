@@ -50,7 +50,8 @@ def connect_to_infdb(database: DatabaseSettings | None) -> sqlalchemy.Engine:
 class InfdbBuildingSource:
     """``BuildingSource`` reading ``basedata.buildings``, the 100 m Zensus cell values and, where the InfDB tool
     ro-heat has run, the transmission heat loss and window replacement year of each building
-    (``<heat_loss_schema>.buildings_rc`` and ``buildings_refurbished_status``)."""
+    (``<heat_loss_schema>.buildings_rc`` and ``buildings_refurbished_status``). Where the Solarkataster NRW is
+    loaded (infdb-import source ``solarkataster-nrw``), it adds the installable rooftop PV per building."""
 
     def __init__(self, engine: sqlalchemy.Engine, *, input_schema: str, heat_loss_schema: str = "ro_heat",
                  opendata_schema: str = "opendata") -> None:
@@ -61,6 +62,9 @@ class InfdbBuildingSource:
             input_schema=self._input_schema, opendata_schema=identifier(opendata_schema))
         self._heat_loss_query = _sql_file("select_transmission_heat_losses.sql").format(
             input_schema=self._input_schema, heat_loss_schema=self._heat_loss_schema)
+        self._opendata_schema = identifier(opendata_schema)
+        self._roof_pv_query = _sql_file("select_roof_pv_potential.sql").format(
+            input_schema=self._input_schema, opendata_schema=self._opendata_schema)
 
     def municipalities(self) -> list[str]:
         query = (f"SELECT DISTINCT gemeindeschluessel FROM {self._input_schema}.buildings "
@@ -69,16 +73,24 @@ class InfdbBuildingSource:
 
     def load(self, ags: str) -> pd.DataFrame:
         """Buildings of ``ags``; without ro-heat results the columns ``transmission_heat_loss_w_per_k`` and
-        ``window_replacement_year`` are missing."""
+        ``window_replacement_year`` are missing, without the Solarkataster the column ``roof_pv_potential_kwp``."""
         parameters = {"ags": validated_ags(ags)}
         buildings = pd.read_sql(text(self._buildings_query), self._engine, params=parameters)
-        if not self._has_heat_losses():
-            return buildings
-        heat_losses = pd.read_sql(text(self._heat_loss_query), self._engine, params=parameters)
-        return buildings.merge(heat_losses, on="objectid", how="left")
+        if self._has_heat_losses():
+            heat_losses = pd.read_sql(text(self._heat_loss_query), self._engine, params=parameters)
+            buildings = buildings.merge(heat_losses, on="objectid", how="left")
+        if self._has_roof_pv_potential():
+            roof_pv = pd.read_sql(text(self._roof_pv_query), self._engine, params=parameters)
+            buildings = buildings.merge(roof_pv, on="objectid", how="left")
+        return buildings
 
     def _has_heat_losses(self) -> bool:
         return sqlalchemy.inspect(self._engine).has_table("buildings_rc", schema=self._heat_loss_schema)
+
+    def _has_roof_pv_potential(self) -> bool:
+        inspector = sqlalchemy.inspect(self._engine)
+        return all(inspector.has_table(table, schema=self._opendata_schema)
+                   for table in ("solarkataster_nrw_import", "solarkataster_nrw_pv_dach"))
 
 
 class InfdbResultSink:

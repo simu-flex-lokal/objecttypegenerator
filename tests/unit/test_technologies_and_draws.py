@@ -165,6 +165,27 @@ def test_fixed_count_of_zero_places_nothing():
     assert not draw.present.any()
 
 
+def test_units_that_cannot_have_a_technology_never_get_it():
+    allowed = np.arange(20_000) % 4 != 0
+
+    draws = distribute_technologies([calibrated("pv")], {"pv": PV_RATES}, units_with_two_households_each(20_000),
+                                    rng_for=rng_for, allowed={"pv": allowed})
+
+    assert draws["pv"].present.any()
+    assert not draws["pv"].present[~allowed].any()
+
+
+def test_excluded_units_do_not_lower_the_calibrated_share():
+    """A quarter of the buildings has no suitable roof; the others take their PV, the share stays 7.5 %."""
+    n = 200_000
+    allowed = np.arange(n) % 4 != 0
+
+    draws = distribute_technologies([calibrated("pv")], {"pv": PV_RATES}, units_with_two_households_each(n),
+                                    rng_for=rng_for, allowed={"pv": allowed})
+
+    assert draws["pv"].present.mean() == pytest.approx(0.075, abs=4 * np.sqrt(0.075 / n))
+
+
 def test_fixed_conditional_technology_follows_its_prerequisite():
     specs = [calibrated("heat_pump"), FixedConditionalTechnology("thermal_storage", BUILDING, "heat_pump", 1.0)]
 
