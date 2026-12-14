@@ -183,6 +183,7 @@ def test_buildings_without_surfaces_have_no_heat_loss_and_unsized_heat_pumps(ref
     assert unsized.buildings["waermepumpe_leistung_kw"].isna().all()
     assert unsized.building_physics["transmission_w_per_k"].isna().all()
     assert unsized.building_surfaces.empty
+    assert pd.api.types.is_string_dtype(unsized.building_surfaces["element"])
     assert (unsized.diagnostics.unsized_heat_pumps, unsized.diagnostics.unenclosed_buildings) == (heat_pumps, 300)
 
 

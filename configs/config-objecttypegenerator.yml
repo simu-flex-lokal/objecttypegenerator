@@ -12,8 +12,6 @@ objecttypegenerator:
     data:
         input:
             schema: basedata
-        output:
-            schema: objecttypegenerator
     run:
         seed: 42 # base seed; every step and Gemeinde gets its own derived random stream
         technologies: "package:kfw/kfw_2025.yaml" # replace by a KfW 2026 file once the Tabellenband is published

@@ -94,7 +94,7 @@ def building_surfaces_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
     surfaces = envelope.surfaces
     table = pd.DataFrame({
         "objectid": np.asarray(outcome.buildings.objectid, dtype=object)[surfaces.building_index],
-        "element": [ELEMENT_NAMES[Element(element)] for element in surfaces.element],
+        "element": np.array([ELEMENT_NAMES[Element(element)] for element in surfaces.element], dtype=object),
         "azimuth_deg": surfaces.azimuth_deg,
         "tilt_deg": surfaces.tilt_deg,
         "area_m2": surfaces.area_m2,

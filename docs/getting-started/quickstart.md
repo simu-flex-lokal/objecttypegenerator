@@ -26,7 +26,7 @@ result.diagnostics        # counts of skipped buildings, re-estimated households
 ```
 
 The [input schema](input-output.md#input) describes both tables, the [output](input-output.md#output) the results.
-Nothing is written unless the result is passed to a sink (`CsvResultSink`, `InfdbResultSink`) or saved explicitly:
+Nothing is written unless the result is passed to `CsvResultSink` or saved explicitly:
 
 ```python
 from objecttypegenerator.adapters.file_io import CsvResultSink

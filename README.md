@@ -25,17 +25,17 @@ uv sync --all-extras
 from pathlib import Path
 from objecttypegenerator import api
 
-settings = api.load_run_settings(Path("configs/config-objecttypegenerator.yml"))
-reference = api.load_reference_data(api.ReferencePaths(zensus_directory=Path("additional-information")),
-                                    settings)                    # once; calibrates all cross matrices
+configuration = api.load_run_configuration(Path("configs/config-objecttypegenerator.yml"))
+settings = configuration.settings
+reference = api.load_reference_data(configuration.reference, settings)  # once; calibrates all cross matrices
 result = api.generate(buildings_frame, surfaces_frame, reference, settings)
 result.buildings, result.households, result.building_physics, result.building_surfaces, result.diagnostics
 ```
 
 `buildings_frame` and `surfaces_frame` are pandas DataFrames with the input schemas below. `ReferencePaths`
 defaults to the files shipped in the package; `api.prepare_reference_data(api.ReferenceInputs(...), settings=…)`
-takes the reference data in memory instead. Nothing is written anywhere unless you pass the result to a sink
-(`CsvResultSink`, `InfdbResultSink`) or save it yourself.
+takes the reference data in memory instead. Nothing is written anywhere unless you pass the result to
+`CsvResultSink` or save it yourself.
 
 ### Input schema (one row per building; InfDB column names)
 
@@ -101,28 +101,13 @@ derive_mastr_distributions(DEFAULT_DATABASE, Path("data/derived"))        # Germ
 derive_mastr_distributions(DEFAULT_DATABASE, Path("data/derived"), "05374040")  # one Gemeinde
 ```
 
-## InfDB adapters
+## InfDB adapter
 
-`InfdbBuildingSource(engine, input_schema=…).load(ags)` reads the buildings of a Gemeinde in the input schema.
-`InfdbResultSink(engine, output_schema=…, input_schema=…).write(result, ags)` writes into the output schema
-(`data.output.schema`, default `objecttypegenerator`) of the same database:
-
-| object | content | key / geometry |
-| --- | --- | --- |
-| `objecttypegenerator.buildings` | building output columns (see above) + `changelog_id` | PK `building_objectid` |
-| `objecttypegenerator.households` | household output columns + `changelog_id` | PK `building_objectid, haushalt_nr` |
-| `objecttypegenerator.buildings_map` (view) | `buildings` + Objekttypen of the households (`"PV+BAT ×3, keine ×1"`) | footprint from `basedata.buildings.geom` (MultiPolygon, EPSG:25832) |
-| `objecttypegenerator.households_map` (view) | `households` | building centroid (Point) |
-
-The InfDB source reads no LOD2 surfaces; in the simuflex pipeline the orchestrator passes them. Without them
-heat pumps are distributed but unsized (`diagnostics.unsized_heat_pumps`). The tables `building_physics` and
-`building_surfaces` are written only by the CSV sink so far. Method, parameters and the open points:
-[PLANNING.md, section 5](PLANNING.md#5--wärmepumpen-verteilen-und-dimensionieren) and
-[Building description](docs/methodology/building-description.md).
-
-Each write replaces the Gemeinde's rows (delete by `gemeindeschluessel` + insert, one transaction, entry in
-`public.changelog`). The views are recreated after every write; in QGIS add them via the PostGIS connection and
-choose `building_objectid` (resp. `building_objectid, haushalt_nr`) as the feature id.
+`InfdbBuildingSource(engine, input_schema=…).load(ags)` reads the buildings of a Gemeinde in the input schema. It
+reads no LOD2 surfaces; in the simuflex pipeline the orchestrator reads buildings and surfaces from the InfDB itself
+and passes them in. Without surfaces heat pumps are distributed but unsized (`diagnostics.unsized_heat_pumps`).
+Method, parameters and the open points: [PLANNING.md, section 5](PLANNING.md#5--wärmepumpen-verteilen-und-dimensionieren)
+and [Building description](docs/methodology/building-description.md).
 
 Configuration is in `configs/config-objecttypegenerator.yml`: database connection (`database`: host, port, name,
 user, password), seed, parameter files, Zensus directory, fallbacks and placeholders. `package:<path>` refers to `src/objecttypegenerator/data/`. KfW values are in

@@ -1,9 +1,11 @@
 """Public interface of the object type generator for other programs (G4–G6): reference data, run settings and the
 generation of object types and building description.
 
-    settings = load_run_settings(Path("configs/config-objecttypegenerator.yml"))
-    reference = load_reference_data(ReferencePaths(zensus_directory=Path("additional-information")), settings)
-    result = generate(buildings, surfaces, reference, with_derived_data(settings, derived_directory, ags))
+    configuration = load_run_configuration(Path("configs/config-objecttypegenerator.yml"))
+    settings = configuration.settings
+    reference = load_reference_data(configuration.reference, settings)
+    result = generate(buildings, surfaces, reference,
+                      with_derived_data(settings, configuration.derived_directory, ags))
 
 ``buildings`` and ``surfaces`` follow the schema in ``application.input_schema``. A caller holding the reference
 tables in memory builds ``ReferenceInputs`` and calls ``prepare_reference_data`` instead of ``load_reference_data``.
@@ -15,6 +17,7 @@ import pandas as pd
 
 from objecttypegenerator.adapters.parameter_files import (
     ReferencePaths,
+    RunConfiguration,
     load_reference_inputs,
     load_run_configuration,
 )
@@ -35,10 +38,12 @@ __all__ = [
     "ReferenceData",
     "ReferenceInputs",
     "ReferencePaths",
+    "RunConfiguration",
     "RunSettings",
     "TechnologyTarget",
     "generate",
     "load_reference_data",
+    "load_run_configuration",
     "load_run_settings",
     "prepare_reference_data",
     "with_derived_data",

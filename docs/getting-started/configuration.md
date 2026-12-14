@@ -8,17 +8,17 @@ from objecttypegenerator import api
 settings = api.load_run_settings(Path("my-config.yml"))
 ```
 
-`load_run_configuration` in `adapters/parameter_files.py` returns the whole file, with the database section and the
-paths of the reference data.
+`api.load_run_configuration` returns the whole file, with the database section, the paths of the reference data and
+the directory of the MaStR distributions.
 
 Relative paths are relative to the configuration file. `package:<path>` refers to the data files shipped with the
 package in `src/objecttypegenerator/data/`. Every key is optional; missing keys take the defaults shown below.
 
-## Database and schemas
+## Database and schema
 
 ```yaml
 objecttypegenerator:
-    database:                  # only used by the InfDB adapters
+    database:                  # only used by the InfDB adapter
         host: localhost
         port: 54329
         name: infdb
@@ -27,8 +27,6 @@ objecttypegenerator:
     data:
         input:
             schema: basedata           # InfDB buildings
-        output:
-            schema: objecttypegenerator
 ```
 
 ## Run and reference data

@@ -92,7 +92,6 @@ class RunConfiguration:
     derived_directory: Path
     mastr_cutoff: pd.Timestamp
     input_schema: str
-    output_schema: str
     database: DatabaseSettings | None
 
 
@@ -228,7 +227,6 @@ def _run_configuration(section: Mapping[str, Any], base: Path) -> RunConfigurati
         derived_directory=resolve_path(run["derived_directory"], base),
         mastr_cutoff=pd.Timestamp(run.get("mastr_cutoff_date", SURVEY_END)),
         input_schema=data.get("input", {}).get("schema", "basedata"),
-        output_schema=data.get("output", {}).get("schema", "objecttypegenerator"),
         database=_database_settings(section.get("database")),
     )
 

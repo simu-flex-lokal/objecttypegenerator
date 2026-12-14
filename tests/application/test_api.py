@@ -17,6 +17,14 @@ def test_settings_come_from_the_configuration_file():
     assert settings.building.thermal_mass_class == "medium"
 
 
+def test_the_configuration_names_reference_files_and_mastr_directory_relative_to_itself():
+    configuration = api.load_run_configuration(CONFIG)
+
+    assert configuration.reference.zensus_directory == CONFIG.parents[1] / "additional-information"
+    assert configuration.derived_directory == CONFIG.parents[1] / "data" / "derived"
+    assert configuration.settings.seed == api.load_run_settings(CONFIG).seed
+
+
 def test_generate_describes_and_equips_every_building():
     settings = api.RunSettings()
     buildings = synthetic_buildings(50, (RURAL,))
