@@ -1,4 +1,4 @@
-"""Interfaces to the outside world; implemented by the adapters and injected by the composition root."""
+"""Interfaces to the outside world; implemented by the adapters and wired by the calling program."""
 
 from typing import TYPE_CHECKING, Protocol
 
@@ -15,6 +15,10 @@ class BuildingSource(Protocol):
 
     def load(self, ags: str) -> pd.DataFrame:
         """Residential buildings of one Gemeinde in the input schema (see ``input_schema``)."""
+        ...
+
+    def load_surfaces(self, ags: str) -> pd.DataFrame:
+        """LOD2 surfaces of the buildings of one Gemeinde in the surface schema (see ``input_schema``)."""
         ...
 
 

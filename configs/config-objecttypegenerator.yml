@@ -3,7 +3,7 @@
 # Relative paths are relative to this file. "package:<path>" refers to the data files shipped with the
 # package (src/objecttypegenerator/data/).
 objecttypegenerator:
-    database: # PostgreSQL/PostGIS of the InfDB; only used with --source infdb / --sink infdb
+    database: # PostgreSQL/PostGIS of the InfDB; only used by the InfDB adapters
         host: localhost
         port: 54330 # infdb-simuflex; infdb-develop is 54329, infdb-demo is 54328
         name: infdb
@@ -12,7 +12,6 @@ objecttypegenerator:
     data:
         input:
             schema: basedata
-            heat_loss_schema: ro_heat # buildings_rc of the InfDB tool ro-heat (transmission heat loss per building)
         output:
             schema: objecttypegenerator
     run:
@@ -20,9 +19,10 @@ objecttypegenerator:
         technologies: "package:kfw/kfw_2025.yaml" # replace by a KfW 2026 file once the Tabellenband is published
         construction_period_shares: "package:kfw/construction_period_shares.yaml"
         design_temperatures: "package:din_ts_12831/design_temperatures.csv"
+        tabula: "package:tabula/tabula_de.csv" # TABULA archetypes, see data/tabula/source.txt
         zensus_directory: "../additional-information"
-        derived_directory: "../data/derived" # MaStR quantile files written by `objecttypegenerator derive-mastr`
-        mastr_cutoff_date: 2025-03-31 # MaStR stock date of derive-mastr; default: end of the KfW 2025 survey
+        derived_directory: "../data/derived" # MaStR quantile files written by `derive_mastr_distributions`
+        mastr_cutoff_date: 2025-03-31 # MaStR stock date of derive_mastr_distributions; default: end of the KfW 2025 survey
     households:
         max_mean_household_size: 6.0 # more persons per household are treated as an InfDB artefact
         min_households_for_municipality: 50 # below: household-size shares of the Bundesland
@@ -37,22 +37,63 @@ objecttypegenerator:
         pv_kwp:
             efh_zfh: {uniform: [3, 10]}
             mfh: {uniform: [5, 20]}
-        # Roof potential = roof_area_m2 · usable fraction · kWp per m²; PV systems are fitted to it by size class.
+        # Roof potential where no roof_pv_potential_kwp is given = area of the LOD2 roof surfaces · usable fraction ·
+        # kWp per m²; PV systems are fitted to it by size class and placed on the roof surfaces, best orientation first.
         pv_roof_usable_fraction: 0.4
         pv_kwp_per_m2: 0.205 # module power per m² (Agora Energiewende)
         pv_size_classes_kwp: [0, 1, 2, 5, 10, 15, 20, 30] # class edges; 30 kWp = household limit of the MaStR filter
         battery_kwh_per_kwp: {fixed: 1.0} # placeholder; PLANNING.md derives the ratio from MaStR
         balcony_pv_kwp: {fixed: 0.8} # placeholder; 800 W feed-in limit
-        heat_pump: # DIN EN 12831-1 section 8 heat load plus hot water after VDI 4645 (PLANNING.md, section 5)
-            indoor_temperature_c: 20.0 # dwellings, table B.14 / DIN/TS 12831-1 table 32
+        heat_pump: # design heat load of the building description plus hot water after VDI 4645 (PLANNING.md, section 5)
             blocking_hours_per_day: 0 # utility blocking times (VDI 4645, equation 5); none under §14a EnWG since 2024
-            ventilation: # air change n_build after table B.12; construction and window year indicate the airtightness
-                air_change_per_hour: 0.5 # 3 < n50 <= 6 1/h: built 1977-1994
-                airtight_air_change_per_hour: 0.25 # n50 <= 3 1/h: built or windows replaced from airtight_from_year on
-                airtight_from_year: 1995
-                leaky_air_change_per_hour: 1.0 # n50 > 6 1/h: built before leaky_before_year
-                leaky_before_year: 1977
-                room_height_m: 2.5 # TABULA
         thermal_storage: # heating buffer after VDI 4645, 8.8.4, plus hot water storage after VDI 4645, 9.5
             litres_per_kw: 20 # run time, switching, defrosting
             litres_per_kw_and_blocking_hour: 35 # 30-40 l per kW and hour of blocking time
+    building_description: # TABULA archetype, refurbishment state and design heat load per building (D17)
+        indoor_temperature_c: 20.0 # dwellings, DIN EN 12831-1 table B.14 / DIN/TS 12831-1 table 32
+        ventilation: # air change n_build after DIN EN 12831-1 table B.12; construction year and window state
+            air_change_per_hour: 0.5 # 3 < n50 <= 6 1/h: built 1977-1994
+            airtight_air_change_per_hour: 0.25 # n50 <= 3 1/h: built from airtight_from_year on or refurbished windows
+            airtight_from_year: 1995
+            leaky_air_change_per_hour: 1.0 # n50 > 6 1/h: built before leaky_before_year
+            leaky_before_year: 1977
+            room_height_m: 2.5 # TABULA
+        # Shares of the TABULA variants .001 (existing state), .002 (usual refurbishment) and .003 (advanced
+        # refurbishment) per construction period and element. Assumptions until calibrated against published
+        # refurbishment rates of the German stock.
+        refurbishment_shares:
+            until_1978:
+                wall: [0.60, 0.35, 0.05]
+                roof: [0.35, 0.55, 0.10]
+                floor: [0.80, 0.18, 0.02]
+                window: [0.15, 0.75, 0.10]
+            y1979_1994:
+                wall: [0.85, 0.13, 0.02]
+                roof: [0.65, 0.30, 0.05]
+                floor: [0.95, 0.05, 0.00]
+                window: [0.40, 0.55, 0.05]
+            y1995_2001:
+                wall: [0.97, 0.03, 0.00]
+                roof: [0.95, 0.05, 0.00]
+                floor: [1.00, 0.00, 0.00]
+                window: [0.85, 0.15, 0.00]
+            from_2002:
+                wall: [1.00, 0.00, 0.00]
+                roof: [1.00, 0.00, 0.00]
+                floor: [1.00, 0.00, 0.00]
+                window: [1.00, 0.00, 0.00]
+        supply_temperature: # tsib's default with the 55 °C cap of orchestrator-legacy for buildings before 2001
+            base_c: 70
+            large_building_dwellings: 6 # above: large_building_surcharge_k more
+            large_building_surcharge_k: 5
+            reduction_k: 10 # for each of the following years the building was built after
+            reduction_after_years: [1990, 2000, 2010]
+            cap_c: 55
+            cap_before_year: 2001
+        thermal_mass_class: medium # DIN EN ISO 13790 table 12: very light, light, medium, heavy, very heavy
+    # Hochlauf targets per calibrated technology: total = share of all households (0-1), alpha = structure
+    # convergence from the KfW shares (0) towards their mean (1).
+    technology_targets: {}
+    # Units to place per Gemeinde and technology; keys are quoted AGS, e.g. "05374040": {pv: 1200}. They take
+    # precedence over the counts derive_mastr_distributions writes.
+    technology_counts: {}

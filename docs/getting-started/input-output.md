@@ -15,12 +15,30 @@ One row per building. The column names are those of the InfDB table `basedata.bu
 | `latitude`, `longitude` | yes | WGS84 coordinates of the building; for the design outdoor temperature where the postcode is missing |
 | `mean_household_size_cell` | no | mean household size of the building's 100 m Zensus grid cell |
 | `mean_dwelling_area_m2` | no | mean dwelling area of the building's 100 m Zensus grid cell, used for the heated area |
-| `transmission_heat_loss_w_per_k` | no | transmission heat loss \(H_T\) of the envelope in W/K (InfDB tool ro-heat); without it heat pumps stay unsized |
-| `window_replacement_year` | no | year the windows were last replaced, empty if never (InfDB tool ro-heat); used for the airtightness |
 | `postcode` | no | postcode of the building, with or without leading zero; selects the design outdoor temperature |
+| `roof_pv_potential_kwp` | no | installable rooftop PV in kWp (Solarkataster NRW); replaces the potential of the roof surfaces, 0 = no suitable roof |
 
-The input is validated before any computation. All problems are reported together, each with up to five example
-building ids.
+The columns `transmission_heat_loss_w_per_k`, `window_replacement_year` and `roof_area_m2` of earlier versions are
+refused: the envelope and the roof potential now come from the surfaces.
+
+### Surfaces
+
+One row per LOD2 surface of a building, passed next to the buildings (`api.generate(buildings, surfaces, …)`). Surfaces of
+buildings not in the input are ignored.
+
+| Column | Content |
+| --- | --- |
+| `objectid` | building id |
+| `element` | `wall`, `roof` or `floor` |
+| `area_m2` | surface area in m² |
+| `tilt_deg` | tilt from the horizontal in degrees: 90 for walls, 0 for a flat roof |
+| `azimuth_deg` | orientation in degrees clockwise from north (180 = south); required for walls, may be empty for roofs and floors |
+
+Without surfaces the buildings have no envelope: transmission heat loss and design heat load stay empty, and heat
+pumps and thermal storage stay unsized ([Building description](../methodology/building-description.md#inputs)).
+
+The input is validated before any computation. All problems of buildings and surfaces are reported together, each
+with up to five examples.
 
 ## Output
 
@@ -57,6 +75,37 @@ Sizes are empty where a technology is absent. Column names are German, as in the
 The abbreviations in `objekttyp` are, in this order: `PV` rooftop PV, `BAT` battery, `WP` heat pump, `WS` thermal
 storage, `EV` electric vehicle, `BKW` balcony PV.
 
+### Building physics
+
+One row per building ([Building description](../methodology/building-description.md)). Column names are English.
+
+| Column | Content |
+| --- | --- |
+| `objectid` | building id |
+| `tabula_archetype` | TABULA archetype, e.g. `DE.N.SFH.05.Gen` |
+| `heated_area_m2` | heated area in m² |
+| `g_value` | total solar energy transmittance of the windows in their drawn variant |
+| `thermal_mass_class` | mass class after DIN EN ISO 13790, table 12 |
+| `transmission_w_per_k`, `ventilation_w_per_k` | transmission and ventilation heat loss \(H_T\), \(H_V\) in W/K |
+| `design_outdoor_temperature_c` | design outdoor temperature in °C |
+| `design_heat_load_kw` | design heat load in kW |
+| `supply_temperature_c` | heating supply temperature at design conditions in °C |
+| `hot_water_kwh_per_day` | daily heat for domestic hot water in kWh |
+
+### Building surfaces
+
+One row per envelope surface: the LOD2 surfaces of the input, walls reduced by their windows, and one window
+surface per wall.
+
+| Column | Content |
+| --- | --- |
+| `objectid` | building id |
+| `element` | `wall`, `roof`, `floor` or `window` |
+| `azimuth_deg`, `tilt_deg`, `area_m2` | orientation, tilt and area as in the input |
+| `u_value_w_per_m2k` | U-value of the element class in its variant, in W/(m² K) |
+| `tabula_variant` | 1 existing state, 2 usual refurbishment, 3 advanced refurbishment |
+| `pv_kwp` | PV power placed on the surface in kWp; 0 except on roofs |
+
 ### Diagnostics
 
 `run_generation` also returns counts that help to judge the input:
@@ -69,3 +118,6 @@ storage, `EV` electric vehicle, `BKW` balcony PV.
 | `reestimated_households` | buildings whose number of households was re-estimated |
 | `house_type_conflicts` | `SFH`/`TH` with three or more households, or `MFH`/`AB` with at most two |
 | `unsized_heat_pumps` | heat pumps in buildings without transmission heat loss |
+| `unplaced_units` | units of `technology_counts` without an eligible building |
+| `unenclosed_buildings` | buildings without wall, roof or floor surfaces |
+| `unplaced_pv_systems` | PV systems in buildings without roof surfaces |

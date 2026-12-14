@@ -1,11 +1,15 @@
 # Configuration
 
-All settings of a run are in one YAML file, by default `configs/config-objecttypegenerator.yml`. Another file is
-selected with `--config`:
+All settings of a run are in one YAML file, by default `configs/config-objecttypegenerator.yml`:
 
-```bash
-uv run objecttypegenerator --config my-config.yml run --ags 05374040
+```python
+from objecttypegenerator import api
+
+settings = api.load_run_settings(Path("my-config.yml"))
 ```
+
+`load_run_configuration` in `adapters/parameter_files.py` returns the whole file, with the database section and the
+paths of the reference data.
 
 Relative paths are relative to the configuration file. `package:<path>` refers to the data files shipped with the
 package in `src/objecttypegenerator/data/`. Every key is optional; missing keys take the defaults shown below.
@@ -14,7 +18,7 @@ package in `src/objecttypegenerator/data/`. Every key is optional; missing keys 
 
 ```yaml
 objecttypegenerator:
-    database:                  # only used with --source infdb / --sink infdb
+    database:                  # only used by the InfDB adapters
         host: localhost
         port: 54329
         name: infdb
@@ -23,7 +27,6 @@ objecttypegenerator:
     data:
         input:
             schema: basedata           # InfDB buildings
-            heat_loss_schema: ro_heat  # results of the InfDB tool ro-heat
         output:
             schema: objecttypegenerator
 ```
@@ -36,6 +39,7 @@ objecttypegenerator:
         technologies: "package:kfw/kfw_2025.yaml"
         construction_period_shares: "package:kfw/construction_period_shares.yaml"
         design_temperatures: "package:din_ts_12831/design_temperatures.csv"
+        tabula: "package:tabula/tabula_de.csv"
         zensus_directory: "../additional-information"
         derived_directory: "../data/derived"
 ```
@@ -46,9 +50,10 @@ objecttypegenerator:
 | `technologies` | technology shares and their margins ([Technology distribution](../methodology/technology-distribution.md#parameter-file)) |
 | `construction_period_shares` | distribution of households over construction periods ([heat pump](../technologies/heat-pump.md#distribution)) |
 | `design_temperatures` | design outdoor temperatures per postcode ([heat pump](../technologies/heat-pump.md#design-heat-load)) |
+| `tabula` | TABULA archetypes ([Building description](../methodology/building-description.md), [Data sources](../data-sources.md#tabula)) |
 | `zensus_directory` | the Zensus 2022 CSV tables |
-| `derived_directory` | MaStR quantile files written by `objecttypegenerator derive-mastr`; where they exist they replace the size fallbacks |
-| `mastr_cutoff_date` | stock date of `derive-mastr`, default 31 March 2025 (end of the KfW 2025 survey); derive again after changing it |
+| `derived_directory` | MaStR quantile files written by `derive_mastr_distributions`; where they exist they replace the size fallbacks |
+| `mastr_cutoff_date` | stock date of `derive_mastr_distributions`, default 31 March 2025 (end of the KfW 2025 survey); derive again after changing it |
 
 ## Households and construction years
 
@@ -87,15 +92,7 @@ Convergence criterion and iteration limit of the [iterative proportional fitting
         battery_kwh_per_kwp: {fixed: 1.0}        # fallback, replaced by MaStR quantiles
         balcony_pv_kwp: {fixed: 0.8}             # fallback, replaced by MaStR quantiles
         heat_pump:
-            indoor_temperature_c: 20.0
             blocking_hours_per_day: 0
-            ventilation:
-                air_change_per_hour: 0.5
-                airtight_air_change_per_hour: 0.25
-                airtight_from_year: 1995
-                leaky_air_change_per_hour: 1.0
-                leaky_before_year: 1977
-                room_height_m: 2.5
         thermal_storage:
             litres_per_kw: 20
             litres_per_kw_and_blocking_hour: 35
@@ -105,3 +102,51 @@ Distributions are written as `{uniform: [low, high]}` or `{fixed: value}`. The m
 are explained on the pages of [PV](../technologies/pv.md#sizing), [battery](../technologies/battery.md#sizing),
 [balcony PV](../technologies/balcony-pv.md#sizing), [heat pump](../technologies/heat-pump.md#sizing) and
 [thermal storage](../technologies/thermal-storage.md#sizing).
+
+## Building description
+
+```yaml
+    building_description:
+        indoor_temperature_c: 20.0
+        ventilation:
+            air_change_per_hour: 0.5
+            airtight_air_change_per_hour: 0.25
+            airtight_from_year: 1995
+            leaky_air_change_per_hour: 1.0
+            leaky_before_year: 1977
+            room_height_m: 2.5
+        refurbishment_shares:
+            until_1978:
+                wall: [0.60, 0.35, 0.05]
+                ...                              # roof, floor, window; y1979_1994, y1995_2001, from_2002
+        supply_temperature:
+            base_c: 70
+            large_building_dwellings: 6
+            large_building_surcharge_k: 5
+            reduction_k: 10
+            reduction_after_years: [1990, 2000, 2010]
+            cap_c: 55
+            cap_before_year: 2001
+        thermal_mass_class: medium
+```
+
+| Key | Meaning |
+| --- | --- |
+| `indoor_temperature_c`, `ventilation` | design indoor temperature and air change rates of the [design heat load](../technologies/heat-pump.md#design-heat-load) |
+| `refurbishment_shares` | shares of the TABULA variants .001, .002, .003 per construction period and element class; each triple sums to 1 ([Building description](../methodology/building-description.md#refurbishment-state)) |
+| `supply_temperature` | rule of the heating supply temperature ([Building description](../methodology/building-description.md#supply-temperature)) |
+| `thermal_mass_class` | `very light`, `light`, `medium`, `heavy` or `very heavy` (DIN EN ISO 13790, table 12) |
+
+## Technology targets and counts
+
+```yaml
+    technology_targets:
+        pv: {total: 0.30, alpha: 0.2}
+    technology_counts:
+        "05374040": {pv: 1200, battery: 400}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `technology_targets` | per calibrated technology: `total`, the share of all households (0–1), and `alpha`, the convergence of the KfW shares towards their mean (0 = KfW structure, 1 = equal shares) |
+| `technology_counts` | units to place per Gemeinde and technology; the keys are quoted 8-digit AGS; they take precedence over the counts `derive_mastr_distributions` writes |

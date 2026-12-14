@@ -1,0 +1,21 @@
+tabula_de.csv is extracted by extract_tabula.py from the workbook tabula-calculator.xlsx of the IEE projects
+TABULA and EPISCOPE (Institut Wohnen und Umwelt, Darmstadt; www.episcope.eu), version of 2016-07-20, sheet
+Calc.Set.Building:
+
+    https://episcope.eu/fileadmin/tabula/public/calc/tabula-calculator.xlsx
+    downloaded 2026-12-14, SHA-256 1fe9865deb4030e5194a8c6abcd7d01446867747064681ba6ac8a99eb0c8b7ce
+
+The workbook states no licence.
+
+Rows: the national generic German residential buildings DE.N.<SFH|TH|MFH|AB>.<class>.Gen in the variants
+1 (.001, existing state), 2 (.002, usual refurbishment) and 3 (.003, advanced refurbishment).
+
+Columns:
+- archetype, building_type, first_year, last_year: TABULA building type code, size class and construction years
+  (0 and 9999 are TABULA's open bounds)
+- u_<element>_w_per_m2k, area_<element>_m2 for wall (with doors), roof (with the upper ceiling), floor and window:
+  the area-weighted b·U of the reference building's elements plus its thermal bridging surcharge ΔU_TB, and their
+  area, so that Σ U·A over the four classes equals TABULA's H_tr
+- g_value: total solar energy transmittance of the glazing (g_gl_n) in the variant's state
+- reference_floor_area_m2 (A_C_Ref), transmission_w_per_k (H_tr = h_Transmission · A_C_Ref) and
+  heat_need_kwh_per_m2a (q_h_nd): TABULA's published values of the reference building, kept as test references

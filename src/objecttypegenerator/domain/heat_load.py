@@ -2,15 +2,15 @@
 
     Φ_HL,build = (H_T + H_V) · (θ_int,build − θ_e),   H_V = ρ·c_p · n_build · A_ref · h_room   (equations 54–56)
 
-The transmission heat loss H_T is an input per building (e.g. from the InfDB tool ro-heat: TABULA constructions
-on the building's own envelope). Nothing here depends on the house type (PLANNING.md, section 5).
+The transmission heat loss H_T comes from the building's envelope (``envelope``: TABULA U-values on its LOD2
+surfaces). Nothing here depends on the house type (PLANNING.md, section 5).
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
-from objecttypegenerator.domain.arrays import FloatArray, IntArray
+from objecttypegenerator.domain.arrays import BoolArray, FloatArray, IntArray
 from objecttypegenerator.domain.errors import InputValidationError
 
 AIR_HEAT_CAPACITY_WH_PER_M3_K = 0.34  # ρ·c_p of air, fixed in DIN EN 12831-1, equation 56
@@ -22,8 +22,7 @@ MAX_DISTANCE_TO_REFERENCE_DEGREES = 5.0
 class Ventilation:
     """Air change n_build in 1/h after DIN EN 12831-1, table B.12, which names indicators for the airtightness:
     n50 ≤ 3 1/h if built from 1995 on or with tight windows, n50 > 6 1/h if built before 1977, 3 < n50 ≤ 6 1/h
-    otherwise. Windows replaced from ``airtight_from_year`` on count as tight; ``window_years`` is NaN for windows
-    never replaced. Room height as in TABULA."""
+    otherwise. Windows of a refurbished TABULA variant count as tight. Room height as in TABULA."""
 
     air_change_per_hour: float = 0.5
     airtight_air_change_per_hour: float = 0.25
@@ -32,17 +31,20 @@ class Ventilation:
     leaky_before_year: int = 1977
     room_height_m: float = 2.5
 
-    def air_changes_per_hour(self, construction_years: IntArray, window_years: FloatArray) -> FloatArray:
-        airtight = (construction_years >= self.airtight_from_year) | (window_years >= self.airtight_from_year)
+    def air_changes_per_hour(self, construction_years: IntArray, has_tight_windows: BoolArray) -> FloatArray:
+        """n_build in 1/h per building."""
+        airtight = (construction_years >= self.airtight_from_year) | has_tight_windows
         leaky = construction_years < self.leaky_before_year
         return np.select([airtight, leaky], [self.airtight_air_change_per_hour, self.leaky_air_change_per_hour],
                          self.air_change_per_hour)
 
     def heat_loss_w_per_k(
-        self, heated_area_m2: FloatArray, construction_years: IntArray, window_years: FloatArray
+        self, heated_area_m2: FloatArray, construction_years: IntArray, has_tight_windows: BoolArray
     ) -> FloatArray:
+        """H_V in W/K per building."""
         volume_m3 = heated_area_m2 * self.room_height_m
-        return AIR_HEAT_CAPACITY_WH_PER_M3_K * self.air_changes_per_hour(construction_years, window_years) * volume_m3
+        changes = self.air_changes_per_hour(construction_years, has_tight_windows)
+        return AIR_HEAT_CAPACITY_WH_PER_M3_K * changes * volume_m3
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ class DesignTemperatures:
 def design_heat_load_kw(
     transmission_w_per_k: FloatArray, ventilation_w_per_k: FloatArray, temperature_difference_k: FloatArray
 ) -> FloatArray:
+    """Φ_HL,build in kW."""
     return (transmission_w_per_k + ventilation_w_per_k) * temperature_difference_k / WATTS_PER_KILOWATT
 
 

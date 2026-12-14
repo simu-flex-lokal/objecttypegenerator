@@ -1,17 +1,16 @@
 """Synthetic census and building inputs for pipeline tests (no files, no database)."""
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
 from objecttypegenerator.adapters.parameter_files import (
     load_construction_period_shares,
     load_design_temperatures,
+    load_tabula,
     load_technologies,
-    resolve_path,
+    package_file,
 )
-from objecttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
+from objecttypegenerator.application.reference_data import ReferenceData, ReferenceInputs, prepare_reference_data
 from objecttypegenerator.application.settings import RunSettings
 from objecttypegenerator.domain.census import (
     BuildingFormCounts,
@@ -32,6 +31,13 @@ MUNICIPALITY_GROUPS = {
     "large_city": (1, 110_000, [0.4, 0.5, 1.0, 1.3, 1.6]),
 }
 RURAL, LARGE_CITY = "01001000", "01004000"
+
+# LOD2 surfaces of a synthetic building per household: four walls facing N, E, S, W, a south and a north roof at 35°
+# and a floor; (element, area per household in m², tilt, azimuth).
+SURFACES_PER_HOUSEHOLD = (
+    ("wall", 30.0, 90.0, 0.0), ("wall", 30.0, 90.0, 90.0), ("wall", 30.0, 90.0, 180.0), ("wall", 30.0, 90.0, 270.0),
+    ("roof", 40.0, 35.0, 180.0), ("roof", 40.0, 35.0, 0.0), ("floor", 60.0, 180.0, np.nan),
+)
 
 # Zensus 5000H-2002, Germany: households per dwelling class (rows) and size 1 … 6+ (columns).
 NATIONAL_COUNTS = np.array([
@@ -65,11 +71,14 @@ def _household_counts(households: int, profile: np.ndarray) -> np.ndarray:
 
 
 def synthetic_reference(settings: RunSettings) -> ReferenceData:
-    technologies = load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd()))
-    shares = load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd()))
-    design_temperatures = load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv",
-                                                                Path.cwd()))
-    return prepare_reference_data(synthetic_census(), technologies, shares, design_temperatures, settings=settings)
+    inputs = ReferenceInputs(
+        census=synthetic_census(),
+        technologies=load_technologies(package_file("kfw/kfw_2025.yaml")),
+        construction_period_shares=load_construction_period_shares(package_file("kfw/construction_period_shares.yaml")),
+        design_temperatures=load_design_temperatures(package_file("din_ts_12831/design_temperatures.csv")),
+        tabula=load_tabula(package_file("tabula/tabula_de.csv")),
+    )
+    return prepare_reference_data(inputs, settings=settings)
 
 
 def synthetic_buildings(n_per_municipality: int, municipalities: tuple[str, ...], seed: int = 0) -> pd.DataFrame:
@@ -92,5 +101,15 @@ def _buildings_of(ags: str, n: int, rng: np.random.Generator) -> pd.DataFrame:
         "longitude": 9.0,
         "postcode": 25746,
         "mean_dwelling_area_m2": 90.0,
-        "transmission_heat_loss_w_per_k": 150.0 * households,
     })
+
+
+def synthetic_surfaces(buildings: pd.DataFrame) -> pd.DataFrame:
+    """``SURFACES_PER_HOUSEHOLD`` for every building, scaled by its households."""
+    rows = [
+        {"objectid": objectid, "element": element, "area_m2": area * households, "tilt_deg": tilt,
+         "azimuth_deg": azimuth}
+        for objectid, households in zip(buildings["objectid"], buildings["households"], strict=True)
+        for element, area, tilt, azimuth in SURFACES_PER_HOUSEHOLD
+    ]
+    return pd.DataFrame(rows)

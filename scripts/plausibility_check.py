@@ -21,14 +21,9 @@ import pandas as pd
 
 from objecttypegenerator.adapters.file_io import CsvResultSink
 from objecttypegenerator.adapters.infdb import InfdbBuildingSource, connect_to_infdb
-from objecttypegenerator.adapters.parameter_files import (
-    load_construction_period_shares,
-    load_design_temperatures,
-    load_run_configuration,
-    load_technologies,
-)
+from objecttypegenerator.adapters.parameter_files import load_reference_inputs, load_run_configuration
 from objecttypegenerator.adapters.quantile_files import with_derived_data
-from objecttypegenerator.adapters.zensus_csv import load_census_tables
+from objecttypegenerator.application.input_schema import empty_surfaces
 from objecttypegenerator.application.pipeline import GenerationResult, run_generation
 from objecttypegenerator.application.reference_data import ReferenceData, prepare_reference_data
 from objecttypegenerator.application.result_tables import HOUSE_TYPE_LABELS, MUNICIPALITY_TYPE_LABELS
@@ -58,14 +53,12 @@ def main() -> None:
     arguments = _parser().parse_args()
     configuration = load_run_configuration(arguments.config)
     settings = with_derived_data(configuration.settings, configuration.derived_directory, arguments.ags)
-    census = load_census_tables(configuration.zensus_directory)
-    technologies = load_technologies(configuration.technologies_path)
-    reference = prepare_reference_data(
-        census, technologies, load_construction_period_shares(configuration.construction_period_shares_path),
-        load_design_temperatures(configuration.design_temperatures_path), settings=settings)
-    buildings = InfdbBuildingSource(connect_to_infdb(configuration.database), input_schema=configuration.input_schema,
-                                    heat_loss_schema=configuration.heat_loss_schema).load(arguments.ags)
-    result = run_generation(buildings, reference, settings)
+    inputs = load_reference_inputs(configuration.reference)
+    census = inputs.census
+    reference = prepare_reference_data(inputs, settings=settings)
+    buildings = InfdbBuildingSource(connect_to_infdb(configuration.database),
+                                    input_schema=configuration.input_schema).load(arguments.ags)
+    result = run_generation(buildings, reference, settings, surfaces=empty_surfaces())
     CsvResultSink(arguments.output).write(result, arguments.ags)
 
     report_input(buildings, census, arguments.ags)

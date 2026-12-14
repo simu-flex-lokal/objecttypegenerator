@@ -15,19 +15,19 @@ LOCATIONS = DesignTemperatures(("52062", "24103", "82475"), np.array([50.78, 54.
 
 def test_ventilation_heat_loss_of_100_square_metres():
     """ρ·c_p · n · A · h = 0.34 Wh/(m³K) · 0.5 1/h · 100 m² · 2.5 m = 42.5 W/K."""
-    loss = Ventilation().heat_loss_w_per_k(np.array([100.0]), np.array([1980]), np.array([np.nan]))
+    loss = Ventilation().heat_loss_w_per_k(np.array([100.0]), np.array([1980]), np.array([False]))
 
     assert loss[0] == pytest.approx(42.5)
 
 
 def test_air_change_follows_the_construction_year_classes_of_table_b12():
-    rates = Ventilation().air_changes_per_hour(np.array([1976, 1977, 1994, 1995, 2020]), np.full(5, np.nan))
+    rates = Ventilation().air_changes_per_hour(np.array([1976, 1977, 1994, 1995, 2020]), np.full(5, False))
 
     assert rates.tolist() == [1.0, 0.5, 0.5, 0.25, 0.25]
 
 
-def test_windows_replaced_from_1995_on_make_an_old_building_airtight():
-    rates = Ventilation().air_changes_per_hour(np.array([1900, 1900, 1985]), np.array([1994.0, 1995.0, 2010.0]))
+def test_tight_windows_make_an_old_building_airtight():
+    rates = Ventilation().air_changes_per_hour(np.array([1900, 1900, 1985]), np.array([False, True, True]))
 
     assert rates.tolist() == [1.0, 0.25, 0.25]
 

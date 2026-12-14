@@ -23,27 +23,19 @@ uv sync --all-extras
 
 ```python
 from pathlib import Path
-from objecttypegenerator.adapters.parameter_files import (
-    load_construction_period_shares, load_design_temperatures, load_technologies, resolve_path)
-from objecttypegenerator.adapters.zensus_csv import load_census_tables
-from objecttypegenerator.application.pipeline import run_generation
-from objecttypegenerator.application.reference_data import prepare_reference_data
-from objecttypegenerator.application.settings import RunSettings
+from objecttypegenerator import api
 
-settings = RunSettings(seed=42)
-reference = prepare_reference_data(                       # once; calibrates all cross matrices
-    load_census_tables(Path("additional-information")),
-    load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())),
-    load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd())),
-    load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv", Path.cwd())),
-    settings=settings,
-)
-result = run_generation(buildings_frame, reference, settings)
-result.buildings, result.households, result.diagnostics
+settings = api.load_run_settings(Path("configs/config-objecttypegenerator.yml"))
+reference = api.load_reference_data(api.ReferencePaths(zensus_directory=Path("additional-information")),
+                                    settings)                    # once; calibrates all cross matrices
+result = api.generate(buildings_frame, surfaces_frame, reference, settings)
+result.buildings, result.households, result.building_physics, result.building_surfaces, result.diagnostics
 ```
 
-`buildings_frame` is any pandas DataFrame with the input schema below. Nothing is written anywhere unless you
-pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourself.
+`buildings_frame` and `surfaces_frame` are pandas DataFrames with the input schemas below. `ReferencePaths`
+defaults to the files shipped in the package; `api.prepare_reference_data(api.ReferenceInputs(...), settings=…)`
+takes the reference data in memory instead. Nothing is written anywhere unless you pass the result to a sink
+(`CsvResultSink`, `InfdbResultSink`) or save it yourself.
 
 ### Input schema (one row per building; InfDB column names)
 
@@ -57,11 +49,22 @@ pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourse
 | `construction_year` | InfDB class: `-1919`, `1919-1948`, …, `2011-2019`, `2020-` |
 | `latitude`, `longitude` | WGS84 (location for the design outdoor temperature where the postcode is missing) |
 | `mean_household_size_cell`, `mean_dwelling_area_m2` | optional, values of the 100 m Zensus cell |
-| `transmission_heat_loss_w_per_k` | optional, H_T = Σ U·A of the envelope in W/K (InfDB tool ro-heat); heat pumps stay unsized without it |
-| `window_replacement_year` | optional, year the windows were last replaced, empty if never (InfDB tool ro-heat); airtightness for the heat load |
 | `postcode` | optional, postcode (with or without leading zero) for the DIN/TS 12831-1 design outdoor temperature |
-| `roof_area_m2` | optional, roof surface in m² (summed LoD2 RoofSurface from the InfDB); PV systems are fitted to the roof potential (`roof_area_m2 · pv_roof_usable_fraction · pv_kwp_per_m2`) by size class, see [rooftop PV](docs/technologies/pv.md#fitting-to-the-roof); unrestricted without it |
-| `roof_pv_potential_kwp` | optional, installable rooftop PV in kWp (Solarkataster NRW, added by the InfDB adapter where loaded); replaces the roof-area potential, 0 = no suitable roof and no rooftop PV, see [data sources](docs/data-sources.md#solarkataster-nrw) |
+| `roof_pv_potential_kwp` | optional, installable rooftop PV in kWp (Solarkataster NRW, added by the InfDB adapter where loaded); replaces the potential of the roof surfaces, 0 = no suitable roof and no rooftop PV, see [data sources](docs/data-sources.md#solarkataster-nrw) |
+
+`transmission_heat_loss_w_per_k`, `window_replacement_year` and `roof_area_m2` are refused: the envelope and the
+roof potential come from the surfaces.
+
+### Surfaces (one row per LOD2 surface)
+
+| column | content |
+| --- | --- |
+| `objectid` | building id |
+| `element` | `wall`, `roof`, `floor` |
+| `area_m2`, `tilt_deg`, `azimuth_deg` | area, tilt from the horizontal, azimuth clockwise from north (180 = south; required for walls) |
+
+Without surfaces the buildings have no envelope: heat pumps and thermal storage stay unsized, and PV is fitted to the
+Solarkataster only. See [Building description](docs/methodology/building-description.md).
 
 ### Output
 
@@ -71,27 +74,38 @@ pass the result to a sink (`CsvResultSink`, `InfdbResultSink`) or save it yourse
   waermespeicher_volumen_l`
 - **households:** `building_objectid, gemeindeschluessel, haushalt_nr, personen, eigentum, eauto_vorhanden,
   balkonkraftwerk_vorhanden, balkonkraftwerk_leistung_kwp, objekttyp` (e.g. `PV+BAT+WP+WS+EV`, `keine`)
+- **building_physics:** `objectid, tabula_archetype, heated_area_m2, g_value, thermal_mass_class,
+  transmission_w_per_k, ventilation_w_per_k, design_outdoor_temperature_c, design_heat_load_kw,
+  supply_temperature_c, hot_water_kwh_per_day`
+- **building_surfaces:** `objectid, element, azimuth_deg, tilt_deg, area_m2, u_value_w_per_m2k, tabula_variant,
+  pv_kwp` (walls reduced by their windows, one window surface per wall)
 
 Sizes are empty where the technology is absent. KfW shares refer to households. Compare aggregated results
 weighted by households, not per building.
 
-## Command line
+The generator has no command line; it is called from Python, in the simuflex pipeline by the orchestrator.
 
-```bash
-# InfDB → InfDB (schema "objecttypegenerator"); Gemeinden from --ags, else $AGS, else all
-uv run objecttypegenerator run --ags 09185149
-# CSV → CSV, no database
-uv run objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/
-# MaStR size distributions (optional; otherwise the fallbacks from the config are used)
-uv run objecttypegenerator download-mastr && uv run objecttypegenerator derive-mastr
-# ... of one Gemeinde, stored in data/derived/<AGS>/ and preferred over the ones of Germany for it;
-# also fixes how many buildings get PV and a battery
-uv run objecttypegenerator derive-mastr --ags 05374040
+## MaStR size distributions
+
+Optional; without them the fallbacks from the config are used. The files of one Gemeinde go to
+`data/derived/<AGS>/`, are preferred over the ones of Germany for it, and fix how many buildings get PV and a
+battery (`with_derived_data`).
+
+```python
+from pathlib import Path
+from objecttypegenerator.adapters.mastr_derive import DEFAULT_DATABASE, derive_mastr_distributions
+from objecttypegenerator.adapters.mastr_download import download_mastr
+
+download_mastr()                                                          # open-mastr bulk export
+derive_mastr_distributions(DEFAULT_DATABASE, Path("data/derived"))        # Germany
+derive_mastr_distributions(DEFAULT_DATABASE, Path("data/derived"), "05374040")  # one Gemeinde
 ```
 
-### Results in the InfDB (and QGIS)
+## InfDB adapters
 
-`--sink infdb` writes into the output schema (`data.output.schema`, default `objecttypegenerator`) of the same database:
+`InfdbBuildingSource(engine, input_schema=…).load(ags)` reads the buildings of a Gemeinde in the input schema.
+`InfdbResultSink(engine, output_schema=…, input_schema=…).write(result, ags)` writes into the output schema
+(`data.output.schema`, default `objecttypegenerator`) of the same database:
 
 | object | content | key / geometry |
 | --- | --- | --- |
@@ -100,12 +114,13 @@ uv run objecttypegenerator derive-mastr --ags 05374040
 | `objecttypegenerator.buildings_map` (view) | `buildings` + Objekttypen of the households (`"PV+BAT ×3, keine ×1"`) | footprint from `basedata.buildings.geom` (MultiPolygon, EPSG:25832) |
 | `objecttypegenerator.households_map` (view) | `households` | building centroid (Point) |
 
-Heat pumps are sized with the transmission heat loss and the window replacement year from the InfDB tool **ro-heat**
-(`ro_heat.buildings_rc` and `buildings_refurbished_status`, schema `data.input.heat_loss_schema`). Run it for the Gemeinde first (`bash tools/tools.sh -t ro-heat <AGS>` in
-infdb-pylovo); otherwise heat pumps are distributed but unsized and the run logs a warning. Method, parameters,
-the Reichshof check and the open points: [PLANNING.md, section 5](PLANNING.md#5--wärmepumpen-verteilen-und-dimensionieren).
+The InfDB source reads no LOD2 surfaces; in the simuflex pipeline the orchestrator passes them. Without them
+heat pumps are distributed but unsized (`diagnostics.unsized_heat_pumps`). The tables `building_physics` and
+`building_surfaces` are written only by the CSV sink so far. Method, parameters and the open points:
+[PLANNING.md, section 5](PLANNING.md#5--wärmepumpen-verteilen-und-dimensionieren) and
+[Building description](docs/methodology/building-description.md).
 
-Each run replaces the Gemeinde's rows (delete by `gemeindeschluessel` + insert, one transaction, entry in
+Each write replaces the Gemeinde's rows (delete by `gemeindeschluessel` + insert, one transaction, entry in
 `public.changelog`). The views are recreated after every write; in QGIS add them via the PostGIS connection and
 choose `building_objectid` (resp. `building_objectid, haushalt_nr`) as the feature id.
 
@@ -126,7 +141,7 @@ src/objecttypegenerator/
   application/   ports (BuildingSource, ResultSink), settings, input schema, reference data,
                  pipeline (policy only)
   adapters/      Zensus CSV, parameter files, quantile files, MaStR, CSV files, InfDB (all SQL)
-  cli.py         composition root
+  api.py         public interface: run settings, reference data, generate
 ```
 
 Randomness: each step and Gemeinde gets its own stream from (seed, step, AGS). Results are reproducible and

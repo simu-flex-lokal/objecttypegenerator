@@ -14,8 +14,6 @@ dependencies = [
 infdb = ["sqlalchemy>=2.0", "psycopg2-binary"]
 mastr = ["open-mastr>=0.14"]
 
-[project.scripts]
-objecttypegenerator = "objecttypegenerator.cli:main"
 
 [dependency-groups]
 dev = [

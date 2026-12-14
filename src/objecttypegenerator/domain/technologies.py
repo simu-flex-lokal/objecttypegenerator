@@ -12,10 +12,10 @@ Extra margins such as the Baualtersklasse (E2) need no field of their own: a tec
 union of its margin axes.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from graphlib import CycleError, TopologicalSorter
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from objecttypegenerator.domain.calibration import Margin
 from objecttypegenerator.domain.categories import Axis, canonical_axes
@@ -65,6 +65,26 @@ class CalibratedTechnology:
     def axes(self) -> tuple[Axis, ...]:
         return canonical_axes([axis for margin in self.margins for axis in margin.axes])
 
+    def with_target(self, target: "TechnologyTarget") -> "CalibratedTechnology":
+        """The technology with the target's share of all households and its margins blended towards their mean."""
+        margins = tuple(replace(margin, shares=(1 - target.alpha) * margin.shares + target.alpha * margin.shares.mean())
+                        for margin in self.margins)
+        return replace(self, total=self.total if target.total is None else target.total, margins=margins)
+
+
+@dataclass(frozen=True)
+class TechnologyTarget:
+    """A Hochlauf target of a calibrated technology: its share of all households ``total`` (unchanged if ``None``)
+    and the structure convergence ``alpha``, which blends every margin from the KfW shares (0) towards their mean
+    (1), so that a high total does not saturate the early adopters (``hochlaufszenarien/coupling/structure.py``)."""
+
+    total: float | None = None
+    alpha: float = 0.0
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.alpha <= 1:
+            raise ParameterError("The structure convergence alpha must lie in [0, 1]")
+
 
 @dataclass(frozen=True)
 class FixedConditionalTechnology:
@@ -81,6 +101,27 @@ class FixedConditionalTechnology:
 
 
 TechnologySpec = CalibratedTechnology | FixedConditionalTechnology
+
+
+def with_targets(
+    specs: Sequence[TechnologySpec], targets: Mapping[str, TechnologyTarget]
+) -> tuple[TechnologySpec, ...]:
+    """The technologies with their targets applied.
+
+    Raises:
+        ParameterError: Listing every target of an unknown or not calibrated technology.
+    """
+    calibrated = {spec.name for spec in specs if isinstance(spec, CalibratedTechnology)}
+    invalid = sorted(set(targets) - calibrated)
+    if invalid:
+        raise ParameterError(f"Targets need calibrated technologies; not calibrated or unknown: {invalid}")
+    return tuple(_with_target(spec, targets) for spec in specs)
+
+
+def _with_target(spec: TechnologySpec, targets: Mapping[str, TechnologyTarget]) -> TechnologySpec:
+    if isinstance(spec, CalibratedTechnology) and spec.name in targets:
+        return spec.with_target(targets[spec.name])
+    return spec
 
 
 def parent_of(spec: TechnologySpec) -> tuple[str, ...]:

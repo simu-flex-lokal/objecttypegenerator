@@ -5,7 +5,7 @@ Reads the SQLite database written by the ``open-mastr`` bulk download (tables ``
 ≤ 30 kW, commissioned until the end of the KfW 2025 survey. Storage units are linked to their PV unit via
 ``GemeinsamRegistrierteSolareinheitMastrNummer``; the ratio usable capacity / PV power is kept.
 
-The column names and catalogue texts follow the open-mastr bulk tables; ``derive-mastr`` should be checked
+The column names and catalogue texts follow the open-mastr bulk tables; ``derive_mastr_distributions`` should be checked
 against a fresh download (learning test ``tests/integration/test_mastr_derive.py``).
 """
 

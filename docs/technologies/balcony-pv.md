@@ -34,7 +34,7 @@ The report breaks the shares down by settlement density; they are used for the f
 
 The peak power is drawn from the empirical distribution of plug-in solar units in the
 [Marktstammdatenregister](../references.md#mastr) (`ArtDerSolaranlage` plug-in system, in operation, commissioned until
-31 March 2025), derived with `derive-mastr` as for [rooftop PV](pv.md#sizing).
+31 March 2025), derived with `derive_mastr_distributions` as for [rooftop PV](pv.md#sizing).
 
 **Fallback.** Without the MaStR file every system has 0.8 kWp (`sizing.balcony_pv_kwp`), the feed-in limit of
 800 W for plug-in systems in Germany.

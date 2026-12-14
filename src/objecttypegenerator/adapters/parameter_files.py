@@ -1,7 +1,8 @@
-"""Reads the KfW technology parameters, the construction-period shares, the DIN EN 12831 design temperatures
-and the run configuration."""
+"""Reads the KfW technology parameters, the construction-period shares, the DIN/TS 12831-1 design temperatures, the
+TABULA table and the run configuration."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from importlib import resources
 from itertools import product
 from pathlib import Path
@@ -12,13 +13,24 @@ import pandas as pd
 import yaml
 
 from objecttypegenerator.adapters.mastr_derive import SURVEY_END
-from objecttypegenerator.application.settings import HeatPumpSizing, HouseholdSettings, RunSettings, SizingSettings
+from objecttypegenerator.adapters.zensus_csv import load_census_tables
+from objecttypegenerator.application.reference_data import ReferenceInputs
+from objecttypegenerator.application.settings import (
+    BuildingSettings,
+    HeatPumpSizing,
+    HouseholdSettings,
+    RunSettings,
+    SizingSettings,
+)
 from objecttypegenerator.domain.calibration import CalibrationSettings, Margin
 from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, canonical_axes, key_of
 from objecttypegenerator.domain.construction_years import YearBounds
 from objecttypegenerator.domain.errors import ObjectTypeGeneratorError
 from objecttypegenerator.domain.heat_load import DesignTemperatures, Ventilation
+from objecttypegenerator.domain.refurbishment import RefurbishmentShares
 from objecttypegenerator.domain.sizing import BufferStorageRule, Distribution, Fixed, Uniform
+from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
+from objecttypegenerator.domain.tabula import Element, TabulaTable
 from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     Dependency,
@@ -27,12 +39,14 @@ from objecttypegenerator.domain.technologies import (
     Independent,
     Requires,
     TechnologySpec,
+    TechnologyTarget,
     UnitLevel,
 )
 
 PACKAGE_PREFIX = "package:"
 PERCENT = 100.0
 CONFIG_SECTION = "objecttypegenerator"
+AGS_PATTERN = r"\d{8}"
 
 T = TypeVar("T")
 
@@ -52,21 +66,45 @@ class DatabaseSettings:
     password: str
 
 
+def package_file(relative_path: str) -> Path:
+    """A data file shipped with the package, e.g. ``package_file("kfw/kfw_2025.yaml")``."""
+    return Path(str(resources.files("objecttypegenerator") / "data" / relative_path))
+
+
+@dataclass(frozen=True)
+class ReferencePaths:
+    """Files of the reference data; all but the Zensus directory default to the tables shipped with the package."""
+
+    zensus_directory: Path
+    technologies: Path = field(default_factory=lambda: package_file("kfw/kfw_2025.yaml"))
+    construction_period_shares: Path = field(
+        default_factory=lambda: package_file("kfw/construction_period_shares.yaml"))
+    design_temperatures: Path = field(default_factory=lambda: package_file("din_ts_12831/design_temperatures.csv"))
+    tabula: Path = field(default_factory=lambda: package_file("tabula/tabula_de.csv"))
+
+
 @dataclass(frozen=True)
 class RunConfiguration:
-    """Everything the composition root needs; ``database`` is ``None`` without a ``database`` section."""
+    """Everything a configuration file holds; ``database`` is ``None`` without a ``database`` section."""
 
     settings: RunSettings
-    technologies_path: Path
-    construction_period_shares_path: Path
-    design_temperatures_path: Path
-    zensus_directory: Path
+    reference: ReferencePaths
     derived_directory: Path
     mastr_cutoff: pd.Timestamp
     input_schema: str
-    heat_loss_schema: str
     output_schema: str
     database: DatabaseSettings | None
+
+
+def load_reference_inputs(paths: ReferencePaths) -> ReferenceInputs:
+    """Reads every reference table."""
+    return ReferenceInputs(
+        census=load_census_tables(paths.zensus_directory),
+        technologies=load_technologies(paths.technologies),
+        construction_period_shares=load_construction_period_shares(paths.construction_period_shares),
+        design_temperatures=load_design_temperatures(paths.design_temperatures),
+        tabula=load_tabula(paths.tabula),
+    )
 
 
 def load_technologies(path: Path) -> tuple[TechnologySpec, ...]:
@@ -95,6 +133,25 @@ def load_design_temperatures(path: Path) -> DesignTemperatures:
         raise ParameterFileError(f"Cannot read design temperatures from {path}: {error}") from error
 
 
+def load_tabula(path: Path) -> TabulaTable:
+    """The TABULA table (``data/tabula/tabula_de.csv``, see ``source.txt`` there)."""
+    names = [element.name.lower() for element in Element]
+    try:
+        table = pd.read_csv(path)
+        return TabulaTable(
+            archetype=tuple(table["archetype"].astype(str)),
+            building_type=tuple(table["building_type"].astype(str)),
+            first_year=table["first_year"].to_numpy(dtype=np.int64),
+            last_year=table["last_year"].to_numpy(dtype=np.int64),
+            variant=table["variant"].to_numpy(dtype=np.int64),
+            u_value_w_per_m2k=table[[f"u_{name}_w_per_m2k" for name in names]].to_numpy(dtype=np.float64),
+            area_m2=table[[f"area_{name}_m2" for name in names]].to_numpy(dtype=np.float64),
+            g_value=table["g_value"].to_numpy(dtype=np.float64),
+        )
+    except (OSError, KeyError, ValueError) as error:
+        raise ParameterFileError(f"Cannot read the TABULA table {path}: {error}") from error
+
+
 def load_run_configuration(path: Path) -> RunConfiguration:
     """Reads the tool section of ``config-objecttypegenerator.yml``; relative paths are relative to its folder."""
     section = _read_yaml(path).get(CONFIG_SECTION)
@@ -109,7 +166,7 @@ def load_run_configuration(path: Path) -> RunConfiguration:
 def resolve_path(value: str, base_directory: Path) -> Path:
     """``package:<path>`` points to the data files shipped with this package, e.g. ``package:kfw/kfw_2025.yaml``."""
     if value.startswith(PACKAGE_PREFIX):
-        return Path(str(resources.files("objecttypegenerator") / "data" / value[len(PACKAGE_PREFIX):]))
+        return package_file(value[len(PACKAGE_PREFIX):])
     return (base_directory / value).resolve()
 
 
@@ -157,19 +214,27 @@ def _margin(entry: Mapping[str, Any]) -> Margin:
 
 def _run_configuration(section: Mapping[str, Any], base: Path) -> RunConfiguration:
     run, data = section["run"], section.get("data", {})
+    defaults = ReferencePaths(Path())
     return RunConfiguration(
         settings=_run_settings(section),
-        technologies_path=resolve_path(run["technologies"], base),
-        construction_period_shares_path=resolve_path(run["construction_period_shares"], base),
-        design_temperatures_path=resolve_path(run["design_temperatures"], base),
-        zensus_directory=resolve_path(run["zensus_directory"], base),
+        reference=ReferencePaths(
+            zensus_directory=resolve_path(run["zensus_directory"], base),
+            technologies=_path(run, "technologies", base, default=defaults.technologies),
+            construction_period_shares=_path(run, "construction_period_shares", base,
+                                             default=defaults.construction_period_shares),
+            design_temperatures=_path(run, "design_temperatures", base, default=defaults.design_temperatures),
+            tabula=_path(run, "tabula", base, default=defaults.tabula),
+        ),
         derived_directory=resolve_path(run["derived_directory"], base),
         mastr_cutoff=pd.Timestamp(run.get("mastr_cutoff_date", SURVEY_END)),
         input_schema=data.get("input", {}).get("schema", "basedata"),
-        heat_loss_schema=data.get("input", {}).get("heat_loss_schema", "ro_heat"),
         output_schema=data.get("output", {}).get("schema", "objecttypegenerator"),
         database=_database_settings(section.get("database")),
     )
+
+
+def _path(entry: Mapping[str, Any], key: str, base: Path, *, default: Path) -> Path:
+    return resolve_path(entry[key], base) if key in entry else default
 
 
 def _database_settings(entry: Mapping[str, Any] | None) -> DatabaseSettings | None:
@@ -189,7 +254,52 @@ def _run_settings(section: Mapping[str, Any]) -> RunSettings:
         calibration=_optional(section, "calibration", lambda e: CalibrationSettings(**e),
                               default=defaults.calibration),
         sizing=_optional(section, "sizing", _sizing_settings, default=defaults.sizing),
+        building=_optional(section, "building_description", _building_settings, default=defaults.building),
+        technology_targets=_optional(section, "technology_targets", _technology_targets,
+                                     default=defaults.technology_targets),
+        technology_counts=_optional(section, "technology_counts", _technology_counts,
+                                    default=defaults.technology_counts),
     )
+
+
+def _building_settings(entry: Mapping[str, Any]) -> BuildingSettings:
+    defaults = BuildingSettings()
+    return BuildingSettings(
+        indoor_temperature_c=float(entry.get("indoor_temperature_c", defaults.indoor_temperature_c)),
+        ventilation=_optional(entry, "ventilation", lambda e: Ventilation(**e), default=defaults.ventilation),
+        refurbishment=_optional(entry, "refurbishment_shares", _refurbishment_shares,
+                                default=defaults.refurbishment),
+        supply_temperature=_optional(entry, "supply_temperature", _supply_temperature_rule,
+                                     default=defaults.supply_temperature),
+        thermal_mass_class=str(entry.get("thermal_mass_class", defaults.thermal_mass_class)),
+    )
+
+
+def _refurbishment_shares(entry: Mapping[str, Any]) -> RefurbishmentShares:
+    """Per construction period and element the shares of the variants 1, 2, 3."""
+    return RefurbishmentShares(np.array([[entry[key_of(period)][element.name.lower()] for element in Element]
+                                         for period in ConstructionPeriod], dtype=np.float64))
+
+
+def _supply_temperature_rule(entry: Mapping[str, Any]) -> SupplyTemperatureRule:
+    values = dict(entry)
+    if "reduction_after_years" in values:
+        values["reduction_after_years"] = tuple(int(year) for year in values["reduction_after_years"])
+    return SupplyTemperatureRule(**values)
+
+
+def _technology_targets(entry: Mapping[str, Any]) -> dict[str, TechnologyTarget]:
+    return {str(name): TechnologyTarget(total=None if target.get("total") is None else float(target["total"]),
+                                        alpha=float(target.get("alpha", 0.0)))
+            for name, target in entry.items()}
+
+
+def _technology_counts(entry: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    """Gemeinde keys must be quoted, since YAML reads 05374040 as a number."""
+    invalid = [ags for ags in entry if not (isinstance(ags, str) and re.fullmatch(AGS_PATTERN, ags))]
+    if invalid:
+        raise ValueError(f"technology_counts needs quoted 8-digit Gemeindeschlüssel as keys, got {invalid}")
+    return {ags: {str(name): int(units) for name, units in counts.items()} for ags, counts in entry.items()}
 
 
 def _sizing_settings(entry: Mapping[str, Any]) -> SizingSettings:
@@ -212,9 +322,7 @@ def _sizing_settings(entry: Mapping[str, Any]) -> SizingSettings:
 def _heat_pump_sizing(entry: Mapping[str, Any]) -> HeatPumpSizing:
     defaults = HeatPumpSizing()
     return HeatPumpSizing(
-        indoor_temperature_c=float(entry.get("indoor_temperature_c", defaults.indoor_temperature_c)),
         blocking_hours_per_day=float(entry.get("blocking_hours_per_day", defaults.blocking_hours_per_day)),
-        ventilation=_optional(entry, "ventilation", lambda e: Ventilation(**e), default=defaults.ventilation),
     )
 
 

@@ -1,5 +1,5 @@
-"""Empirical size distributions and technology counts stored as files (written by ``derive-mastr``, read for every
-run)."""
+"""Empirical size distributions and technology counts stored as files (written by
+``derive_mastr_distributions``, read for every run)."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -42,11 +42,13 @@ def read_counts(path: Path) -> dict[str, int]:
 
 
 def with_derived_data(settings: RunSettings, directory: Path, ags: str) -> RunSettings:
-    """The settings of one Gemeinde: its size distributions and, where derived for it, its technology counts."""
+    """The settings of one Gemeinde: its size distributions and, where derived for it, its technology counts; counts
+    set in ``settings`` for the Gemeinde take precedence."""
     counts_file = directory / ags / COUNTS_FILE
     counts = read_counts(counts_file) if counts_file.exists() else {}
     return replace(settings, sizing=with_derived_distributions(settings.sizing, directory, ags),
-                   technology_counts={**settings.technology_counts, ags: counts})
+                   technology_counts={**settings.technology_counts,
+                                      ags: {**counts, **settings.technology_counts.get(ags, {})}})
 
 
 def with_derived_distributions(sizing: SizingSettings, directory: Path, ags: str | None = None) -> SizingSettings:

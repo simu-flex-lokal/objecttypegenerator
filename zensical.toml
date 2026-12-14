@@ -29,6 +29,7 @@ nav = [
     "methodology/households.md",
     "methodology/tenure.md",
     "methodology/technology-distribution.md",
+    "methodology/building-description.md",
   ] },
   { "Technologies" = [
     "technologies/index.md",

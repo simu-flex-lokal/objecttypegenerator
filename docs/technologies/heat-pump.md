@@ -64,7 +64,7 @@ H_V = \rho c_p \cdot n \cdot A_\text{ref} \cdot h_\text{room}
 
 | Quantity | Value | Source |
 | --- | --- | --- |
-| \(H_T\) transmission heat loss | per building, W/K | InfDB tool ro-heat: TABULA constructions ([TABULA](../references.md#tabula)) on the building's own envelope, with simulated refurbishment ([Data sources](../data-sources.md#ro-heat)) |
+| \(H_T\) transmission heat loss | per building, W/K | TABULA U-values ([TABULA](../references.md#tabula)) on the building's own LOD2 surfaces, with the drawn refurbishment state ([Building description](../methodology/building-description.md#envelope)) |
 | \(\rho c_p\) | 0.34 Wh/(m³ K) | DIN EN 12831-1, equation 56 |
 | \(n\) air change rate | 0.25 / 0.5 / 1.0 h⁻¹ | below |
 | \(A_\text{ref}\) heated area | households × mean dwelling area of the 100 m Zensus cell | Zensus 2022 grid; cells without value use the household-weighted mean of the municipality |
@@ -77,12 +77,13 @@ DIN/TS 12831-1 (Tab. 27) name indicators for three classes, which are applied in
 
 | Class | Indicator used | \(n\) |
 | --- | --- | --- |
-| \(n_{50} \le 3\) h⁻¹, "tight windows, usual for construction years from 1995" | built from 1995 on, or windows replaced from 1995 on | 0.25 h⁻¹ |
+| \(n_{50} \le 3\) h⁻¹, "tight windows, usual for construction years from 1995" | built from 1995 on, or windows in TABULA variant .002 or .003 | 0.25 h⁻¹ |
 | \(n_{50} > 6\) h⁻¹, "obvious leaks, frequent for construction years before 1977" | built before 1977 | 1.0 h⁻¹ |
 | \(3 < n_{50} \le 6\) h⁻¹, "medium airtightness, usual for construction years 1977 to 1994" | otherwise | 0.5 h⁻¹ |
 
-The window replacement year comes from the refurbishment simulation of ro-heat (`window_replacement_year`); without
-it only the construction year decides. Counting windows from 1995 on as tight is an assumption.
+The window variant is the one drawn for the [building description](../methodology/building-description.md#refurbishment-state).
+Counting refurbished windows as tight is an assumption. The parameters are in `building_description`
+([Configuration](../getting-started/configuration.md#building-description)).
 
 ### Domestic hot water
 
@@ -126,11 +127,10 @@ P_\text{HP} = \frac{24 \cdot 7.39 + 5.8}{24} = 7.63\ \text{kW}.
 
 ## Limitations
 
-- **Transmission heat loss.** ro-heat sums \(U \cdot A\) of the envelope without the thermal bridge allowance
-  \(\Delta U_{TB} = 0.1\) W/(m² K) of DIN EN 12831-1 (B.3.2) and DIN/TS 12831-1 (5.3), uses the temperature
-  correction \(f_x = 1\) also for the ground floor (0.3 against ground, 0.5 against unheated rooms) and scales the
-  envelope areas by 0.8. The effects partly cancel; they cannot be corrected here because ro-heat stores only the
-  sum.
+- **Transmission heat loss.** The U-values include TABULA's thermal bridge surcharge and temperature reduction
+  factors, which follow the German energy certificate procedure, not the values of DIN EN 12831-1 (B.3.2) and
+  DIN/TS 12831-1 (5.3). The envelope is the building's LOD2 surfaces, without distinguishing heated from unheated
+  storeys ([Building description](../methodology/building-description.md#limitations)).
 - **Design outdoor temperature.** The postcode values of DIN/TS 12831-1 (6.3.1, DWD data 1995–2012) are
   distributed on a CD-ROM with the standard. They are taken from districtgenerator and have not yet been checked
   against the CD-ROM. They are 2.3 K warmer in the median than the reference locations of DIN EN 12831 Beiblatt 1
@@ -141,7 +141,7 @@ P_\text{HP} = \frac{24 \cdot 7.39 + 5.8}{24} = 7.63\ \text{kW}.
   heated area × room height is used instead.
 - **Hot water.** Standby losses of the storage (manufacturer data) and circulation losses are not included; with
   circulation, which is common in multi-family houses, VDI 4645 (8.5) expects up to twice the energy.
-- **Refurbishment.** ro-heat simulates refurbishment independently of the heat pump draw, so a heat pump can be
+- **Refurbishment.** The refurbishment state is drawn independently of the heat pump draw, so a heat pump can be
   placed in an unrefurbished old building.
 - **Heat pump type.** Air, ground or water source and the resulting efficiency are not distinguished; only the
   heating power is determined.

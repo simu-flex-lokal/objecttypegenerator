@@ -1,4 +1,5 @@
-"""Output tables per building and per household (German column names as in PLANNING.md, table T.1)."""
+"""Output tables per building and per household (German column names as in PLANNING.md, table T.1) and the building
+description per building and per envelope surface (English column names with units, D17)."""
 
 import numpy as np
 import pandas as pd
@@ -7,6 +8,7 @@ from objecttypegenerator.application.outcome import MunicipalityOutcome
 from objecttypegenerator.domain.arrays import IntArray
 from objecttypegenerator.domain.categories import HouseType, MunicipalityType
 from objecttypegenerator.domain.object_types import object_type_labels
+from objecttypegenerator.domain.tabula import Element
 from objecttypegenerator.domain.technologies import UnitLevel
 
 PRESENCE_COLUMNS = {
@@ -33,7 +35,11 @@ MUNICIPALITY_TYPE_LABELS = {
 }
 
 
+ELEMENT_NAMES = {element: element.name.lower() for element in Element}
+
+
 def building_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
+    """One row per building: occupancy and the building-level technologies."""
     buildings, population = outcome.buildings, outcome.population
     columns = {
         "building_objectid": list(buildings.objectid),
@@ -50,6 +56,7 @@ def building_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
 
 
 def household_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
+    """One row per household: persons, tenure, household-level technologies and object type."""
     households = outcome.population.households
     columns = {
         "building_objectid": np.array(outcome.buildings.objectid, dtype=object)[households.building_index],
@@ -60,6 +67,42 @@ def household_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
     }
     technologies = _technology_columns(outcome, UnitLevel.HOUSEHOLD)
     return pd.DataFrame(columns | technologies | {"objekttyp": _object_types(outcome)})
+
+
+def building_physics_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
+    """One row per building: TABULA archetype and the physics of the building description."""
+    description = outcome.description
+    return pd.DataFrame({
+        "objectid": list(outcome.buildings.objectid),
+        "tabula_archetype": list(description.archetype),
+        "heated_area_m2": description.heated_area_m2,
+        "g_value": description.g_value,
+        "thermal_mass_class": description.thermal_mass_class,
+        "transmission_w_per_k": description.transmission_w_per_k,
+        "ventilation_w_per_k": description.ventilation_w_per_k,
+        "design_outdoor_temperature_c": description.design_outdoor_temperature_c,
+        "design_heat_load_kw": description.design_heat_load_kw,
+        "supply_temperature_c": description.supply_temperature_c,
+        "hot_water_kwh_per_day": description.hot_water.daily_kwh,
+    })
+
+
+def building_surfaces_table(outcome: MunicipalityOutcome) -> pd.DataFrame:
+    """One row per envelope surface, windows included, with PV on the roofs; a building that is not enclosed (see
+    ``BuildingDescription``) lists the surfaces it has."""
+    envelope = outcome.description.envelope
+    surfaces = envelope.surfaces
+    table = pd.DataFrame({
+        "objectid": np.asarray(outcome.buildings.objectid, dtype=object)[surfaces.building_index],
+        "element": [ELEMENT_NAMES[Element(element)] for element in surfaces.element],
+        "azimuth_deg": surfaces.azimuth_deg,
+        "tilt_deg": surfaces.tilt_deg,
+        "area_m2": surfaces.area_m2,
+        "u_value_w_per_m2k": envelope.u_value_w_per_m2k,
+        "tabula_variant": envelope.variant,
+        "pv_kwp": outcome.roof_pv_kwp,
+    })
+    return table.sort_values("objectid", kind="stable", ignore_index=True)
 
 
 def _technology_columns(outcome: MunicipalityOutcome, level: UnitLevel) -> dict[str, np.ndarray]:

@@ -42,13 +42,14 @@ Landesamt für Natur, Umwelt und Klima NRW (LANUK): *Solarkataster NRW: Potenzia
 Stand 09/2024. Licence: Datenlizenz Deutschland – Zero – Version 2.0.
 <https://ckan.open.nrw/dataset/6b1af6af-cd03-4206-a323-894eae1aaf08>
 
-**[ro-heat]**{#ro-heat}
-[Authors] ([year]): *ro-heat, InfDB tool.* [Description, URL to be added.]
-
 **[TABULA]**{#tabula}
 Loga, T.; Stein, B.; Diefenbach, N.; Born, R. (2015): *Deutsche Wohngebäudetypologie. Beispielhafte Maßnahmen zur
 Verbesserung der Energieeffizienz von typischen Wohngebäuden.* 2nd edition. Darmstadt: Institut Wohnen und Umwelt
 (IWU).
+
+**[TABULA calculator]**{#tabula-calculator}
+Institut Wohnen und Umwelt (IWU) (2016): *TABULA/EPISCOPE calculator* `tabula-calculator.xlsx`, version 2016-07-20.
+<https://episcope.eu/fileadmin/tabula/public/calc/tabula-calculator.xlsx>
 
 **[districtgenerator]**{#districtgenerator}
 RWTH Aachen University, E.ON Energy Research Center, Institute for Energy Efficient Buildings and Indoor Climate:

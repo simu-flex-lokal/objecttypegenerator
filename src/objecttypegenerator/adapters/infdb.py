@@ -15,6 +15,7 @@ import sqlalchemy
 from sqlalchemy import text
 
 from objecttypegenerator.adapters.parameter_files import DatabaseSettings
+from objecttypegenerator.application.input_schema import empty_surfaces
 from objecttypegenerator.domain.errors import InputValidationError, ObjectTypeGeneratorError
 
 if TYPE_CHECKING:
@@ -48,44 +49,41 @@ def connect_to_infdb(database: DatabaseSettings | None) -> sqlalchemy.Engine:
 
 
 class InfdbBuildingSource:
-    """``BuildingSource`` reading ``basedata.buildings``, the 100 m Zensus cell values and, where the InfDB tool
-    ro-heat has run, the transmission heat loss and window replacement year of each building
-    (``<heat_loss_schema>.buildings_rc`` and ``buildings_refurbished_status``). Where the Solarkataster NRW is
-    loaded (infdb-import source ``solarkataster-nrw``), it adds the installable rooftop PV per building."""
+    """``BuildingSource`` reading ``basedata.buildings`` and the 100 m Zensus cell values. Where the Solarkataster
+    NRW is loaded (infdb-import source ``solarkataster-nrw``), it adds the installable rooftop PV per building.
 
-    def __init__(self, engine: sqlalchemy.Engine, *, input_schema: str, heat_loss_schema: str = "ro_heat",
-                 opendata_schema: str = "opendata") -> None:
+    It reads no LOD2 surfaces: the InfDB adapter of the orchestrator simuflex provides them, so buildings read here
+    have no envelope and their heat pumps stay unsized.
+    """
+
+    def __init__(self, engine: sqlalchemy.Engine, *, input_schema: str, opendata_schema: str = "opendata") -> None:
         self._engine = engine
         self._input_schema = identifier(input_schema)
-        self._heat_loss_schema = identifier(heat_loss_schema)
         self._buildings_query = _sql_file("select_buildings.sql").format(
             input_schema=self._input_schema, opendata_schema=identifier(opendata_schema))
-        self._heat_loss_query = _sql_file("select_transmission_heat_losses.sql").format(
-            input_schema=self._input_schema, heat_loss_schema=self._heat_loss_schema)
         self._opendata_schema = identifier(opendata_schema)
         self._roof_pv_query = _sql_file("select_roof_pv_potential.sql").format(
             input_schema=self._input_schema, opendata_schema=self._opendata_schema)
 
     def municipalities(self) -> list[str]:
+        """Gemeindeschlüssel of all Gemeinden with residential buildings."""
         query = (f"SELECT DISTINCT gemeindeschluessel FROM {self._input_schema}.buildings "
                  "WHERE building_type IS NOT NULL ORDER BY gemeindeschluessel")
         return pd.read_sql(text(query), self._engine)["gemeindeschluessel"].astype(str).tolist()
 
     def load(self, ags: str) -> pd.DataFrame:
-        """Buildings of ``ags``; without ro-heat results the columns ``transmission_heat_loss_w_per_k`` and
-        ``window_replacement_year`` are missing, without the Solarkataster the column ``roof_pv_potential_kwp``."""
+        """Buildings of ``ags``; without the Solarkataster the column ``roof_pv_potential_kwp`` is missing."""
         parameters = {"ags": validated_ags(ags)}
         buildings = pd.read_sql(text(self._buildings_query), self._engine, params=parameters)
-        if self._has_heat_losses():
-            heat_losses = pd.read_sql(text(self._heat_loss_query), self._engine, params=parameters)
-            buildings = buildings.merge(heat_losses, on="objectid", how="left")
         if self._has_roof_pv_potential():
             roof_pv = pd.read_sql(text(self._roof_pv_query), self._engine, params=parameters)
             buildings = buildings.merge(roof_pv, on="objectid", how="left")
         return buildings
 
-    def _has_heat_losses(self) -> bool:
-        return sqlalchemy.inspect(self._engine).has_table("buildings_rc", schema=self._heat_loss_schema)
+    def load_surfaces(self, ags: str) -> pd.DataFrame:
+        """No surfaces (see the class docstring)."""
+        validated_ags(ags)
+        return empty_surfaces()
 
     def _has_roof_pv_potential(self) -> bool:
         inspector = sqlalchemy.inspect(self._engine)

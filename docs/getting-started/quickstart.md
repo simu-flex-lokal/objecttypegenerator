@@ -1,52 +1,38 @@
 # Quickstart
 
-The tool runs without a database: buildings come from a CSV file or a pandas DataFrame, results go to CSV files or
-stay in memory.
-
-## Command line, CSV in and out
-
-Prepare a CSV file with one row per building in the [input schema](input-output.md#input), then run
-
-```bash
-uv run objecttypegenerator run --source csv --input buildings.csv --sink csv --output results/
-```
-
-The command processes every municipality (column `gemeindeschluessel`) in the file and writes a building table and a
-household table per municipality to `results/` (`buildings_<AGS>.csv`,
-`households_<AGS>.csv`). The [output](input-output.md#output) explains the columns.
-
-## Python, as a library
+The tool is a Python library without a command line and runs without a database: buildings and their LOD2
+surfaces come as pandas DataFrames, results stay in memory until they are saved.
 
 ```python
 from pathlib import Path
 
 import pandas as pd
 
-from objecttypegenerator.adapters.parameter_files import (
-    load_construction_period_shares, load_design_temperatures, load_technologies, resolve_path)
-from objecttypegenerator.adapters.zensus_csv import load_census_tables
-from objecttypegenerator.application.pipeline import run_generation
-from objecttypegenerator.application.reference_data import prepare_reference_data
-from objecttypegenerator.application.settings import RunSettings
+from objecttypegenerator import api
 
-settings = RunSettings(seed=42)
-reference = prepare_reference_data(          # once per session; calibrates all probabilities
-    load_census_tables(Path("additional-information")),
-    load_technologies(resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())),
-    load_construction_period_shares(resolve_path("package:kfw/construction_period_shares.yaml", Path.cwd())),
-    load_design_temperatures(resolve_path("package:din_ts_12831/design_temperatures.csv", Path.cwd())),
-    settings=settings,
-)
+settings = api.load_run_settings(Path("configs/config-objecttypegenerator.yml"))
+reference = api.load_reference_data(          # once per session; calibrates all probabilities
+    api.ReferencePaths(zensus_directory=Path("additional-information")), settings)
 
 buildings = pd.read_csv("buildings.csv")
-result = run_generation(buildings, reference, settings)
+surfaces = pd.read_csv("surfaces.csv")
+result = api.generate(buildings, surfaces, reference, settings)
 
-result.buildings      # one row per building
-result.households     # one row per household, with its object type
-result.diagnostics    # counts of skipped buildings, re-estimated households, unsized heat pumps …
+result.buildings          # one row per building
+result.households         # one row per household, with its object type
+result.building_physics   # building description: archetype, heat loss, design heat load …
+result.building_surfaces  # envelope surfaces with U-values and PV per roof surface
+result.diagnostics        # counts of skipped buildings, re-estimated households, unsized heat pumps …
 ```
 
-Nothing is written unless the result is passed to a sink (`CsvResultSink`, `InfdbResultSink`) or saved explicitly.
+The [input schema](input-output.md#input) describes both tables, the [output](input-output.md#output) the results.
+Nothing is written unless the result is passed to a sink (`CsvResultSink`, `InfdbResultSink`) or saved explicitly:
+
+```python
+from objecttypegenerator.adapters.file_io import CsvResultSink
+
+CsvResultSink(Path("results")).write(result, "05374040")   # buildings_05374040.csv, households_05374040.csv, …
+```
 
 ## Reproducibility
 

@@ -3,10 +3,14 @@
 from dataclasses import dataclass, field
 from typing import Mapping
 
+import numpy as np
+
 from objecttypegenerator.domain.calibration import CalibrationSettings
-from objecttypegenerator.domain.categories import HouseType
+from objecttypegenerator.domain.categories import ConstructionPeriod, HouseType
 from objecttypegenerator.domain.construction_years import YearBounds
+from objecttypegenerator.domain.errors import ParameterError
 from objecttypegenerator.domain.heat_load import Ventilation
+from objecttypegenerator.domain.refurbishment import RefurbishmentShares
 from objecttypegenerator.domain.sizing import (
     PV_SIZE_CLASS_EDGES_KWP,
     BufferStorageRule,
@@ -14,6 +18,19 @@ from objecttypegenerator.domain.sizing import (
     Fixed,
     Uniform,
 )
+from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
+from objecttypegenerator.domain.technologies import TechnologyTarget
+
+THERMAL_MASS_CLASSES = ("very light", "light", "medium", "heavy", "very heavy")  # DIN EN ISO 13790, table 12
+
+# Shares of the TABULA variants .001, .002, .003 of wall, roof, floor and window per construction period. Assumptions
+# until calibrated against published refurbishment rates of the German stock.
+ASSUMED_REFURBISHMENT_SHARES = {
+    ConstructionPeriod.UNTIL_1978: ((0.60, 0.35, 0.05), (0.35, 0.55, 0.10), (0.80, 0.18, 0.02), (0.15, 0.75, 0.10)),
+    ConstructionPeriod.Y1979_1994: ((0.85, 0.13, 0.02), (0.65, 0.30, 0.05), (0.95, 0.05, 0.00), (0.40, 0.55, 0.05)),
+    ConstructionPeriod.Y1995_2001: ((0.97, 0.03, 0.00), (0.95, 0.05, 0.00), (1.00, 0.00, 0.00), (0.85, 0.15, 0.00)),
+    ConstructionPeriod.FROM_2002: ((1.00, 0.00, 0.00), (1.00, 0.00, 0.00), (1.00, 0.00, 0.00), (1.00, 0.00, 0.00)),
+}
 
 
 @dataclass(frozen=True)
@@ -23,13 +40,31 @@ class HouseholdSettings:
 
 
 @dataclass(frozen=True)
-class HeatPumpSizing:
-    """Design heat load after DIN EN 12831-1, section 8; θ_int = 20 °C for dwellings (table B.14, DIN/TS 12831-1
-    table 32). The heat pump also covers hot water and the utility's daily blocking hours (VDI 4645, equation 5)."""
+class BuildingSettings:
+    """Rules of the building description (D17): the design heat load after DIN EN 12831-1, section 8, with
+    θ_int = 20 °C for dwellings (table B.14, DIN/TS 12831-1 table 32), the refurbishment state of the stock, the
+    supply temperature and the mass class of the 5R1C zone (tsib uses ``medium`` throughout)."""
 
     indoor_temperature_c: float = 20.0
-    blocking_hours_per_day: float = 0.0
     ventilation: Ventilation = field(default_factory=Ventilation)
+    refurbishment: RefurbishmentShares = field(
+        default_factory=lambda: RefurbishmentShares(np.array([ASSUMED_REFURBISHMENT_SHARES[period]
+                                                              for period in ConstructionPeriod]))
+    )
+    supply_temperature: SupplyTemperatureRule = field(default_factory=SupplyTemperatureRule)
+    thermal_mass_class: str = "medium"
+
+    def __post_init__(self) -> None:
+        if self.thermal_mass_class not in THERMAL_MASS_CLASSES:
+            raise ParameterError(f"thermal_mass_class must be one of {THERMAL_MASS_CLASSES}")
+
+
+@dataclass(frozen=True)
+class HeatPumpSizing:
+    """The heat pump covers the design heat load, hot water and the utility's daily blocking hours (VDI 4645,
+    equation 5)."""
+
+    blocking_hours_per_day: float = 0.0
 
     def __post_init__(self) -> None:
         if not 0 <= self.blocking_hours_per_day < 24:
@@ -43,8 +78,8 @@ class SizingSettings:
     pv_kwp: Mapping[HouseType, Distribution] = field(
         default_factory=lambda: {HouseType.EFH_ZFH: Uniform(3.0, 10.0), HouseType.MFH: Uniform(5.0, 20.0)}
     )
-    # Roof PV potential of a building = roof_area_m2 · usable_fraction · kwp_per_m2. Where a roof area is given
-    # (input column ``roof_area_m2``), the systems are fitted to the roofs by size class (``fit_to_roofs``).
+    # Roof PV potential of a building = area of its LOD2 roof surfaces · usable_fraction · kwp_per_m2. Where a
+    # building has roof surfaces, the systems are fitted to the roofs by size class (``fit_to_roofs``).
     pv_roof_usable_fraction: float = 0.4
     pv_kwp_per_m2: float = 0.205
     pv_size_classes_kwp: tuple[float, ...] = PV_SIZE_CLASS_EDGES_KWP
@@ -56,9 +91,14 @@ class SizingSettings:
 
 @dataclass(frozen=True)
 class RunSettings:
+    """Settings of a generation run; ``technology_targets`` set Hochlauf targets per calibrated technology,
+    ``technology_counts`` the units placed per Gemeinde and technology."""
+
     seed: int = 42
     construction_years: YearBounds = field(default_factory=lambda: YearBounds(1860, 2022))
     households: HouseholdSettings = field(default_factory=HouseholdSettings)
     calibration: CalibrationSettings = field(default_factory=CalibrationSettings)
     sizing: SizingSettings = field(default_factory=SizingSettings)
+    building: BuildingSettings = field(default_factory=BuildingSettings)
+    technology_targets: Mapping[str, TechnologyTarget] = field(default_factory=dict)
     technology_counts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)  # Gemeinde → technology → units

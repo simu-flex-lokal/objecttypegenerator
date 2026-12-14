@@ -40,7 +40,7 @@ flowchart LR
 
 - **[Getting started](getting-started/installation.md)**
 
-    Install the package, run it on a CSV file or on the InfDB and read the results.
+    Install the package, call it from Python with or without the InfDB and read the results.
 
 - **[Methodology](methodology/index.md)**
 

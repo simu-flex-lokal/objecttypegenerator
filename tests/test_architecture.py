@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).parents[1] / "src" / "objecttypegenerator"
-FORBIDDEN_IN_CORE = ("objecttypegenerator.adapters", "objecttypegenerator.cli", "sqlalchemy",
-                     "psycopg2", "open_mastr", "yaml")
+FORBIDDEN_IN_CORE = ("objecttypegenerator.adapters", "objecttypegenerator.api", "sqlalchemy", "psycopg2",
+                     "open_mastr", "yaml")
 FORBIDDEN_IN_DOMAIN = FORBIDDEN_IN_CORE + ("objecttypegenerator.application", "logging", "pandas")
 
 

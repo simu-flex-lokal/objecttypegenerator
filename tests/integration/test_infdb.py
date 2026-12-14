@@ -16,7 +16,7 @@ from sqlalchemy import text  # noqa: E402
 
 from objecttypegenerator.adapters.infdb import InfdbBuildingSource, InfdbResultSink, connect_to_infdb  # noqa: E402
 from objecttypegenerator.adapters.parameter_files import load_run_configuration  # noqa: E402
-from objecttypegenerator.application.input_schema import REQUIRED_COLUMNS  # noqa: E402
+from objecttypegenerator.application.input_schema import OBSOLETE_COLUMNS, REQUIRED_COLUMNS  # noqa: E402
 from objecttypegenerator.application.pipeline import run_generation  # noqa: E402
 from objecttypegenerator.application.settings import RunSettings  # noqa: E402
 
@@ -46,13 +46,10 @@ def test_buildings_are_loaded_in_the_input_schema(engine):
     assert set(REQUIRED_COLUMNS) <= set(buildings.columns)
 
 
-def test_transmission_heat_losses_come_from_ro_heat(engine):
-    if not sqlalchemy.inspect(engine).has_table("buildings_rc", schema="ro_heat"):
-        pytest.skip("Run the InfDB tool ro-heat for AGS first")
-
+def test_buildings_carry_no_obsolete_columns(engine):
     buildings = InfdbBuildingSource(engine, input_schema="basedata").load(os.environ["AGS"])
 
-    assert buildings["transmission_heat_loss_w_per_k"].gt(0).any()
+    assert not set(OBSOLETE_COLUMNS) & set(buildings.columns)
 
 
 def test_roof_pv_potential_comes_from_the_solarkataster(engine):

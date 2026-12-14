@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
@@ -10,17 +11,22 @@ from objecttypegenerator.adapters.parameter_files import (
     load_construction_period_shares,
     load_design_temperatures,
     load_run_configuration,
+    load_tabula,
     load_technologies,
+    package_file,
     resolve_path,
 )
+from objecttypegenerator.application.settings import BuildingSettings
 from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
 from objecttypegenerator.domain.heat_load import Ventilation
 from objecttypegenerator.domain.sizing import BufferStorageRule, Uniform
+from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
 from objecttypegenerator.domain.technologies import (
     CalibratedTechnology,
     ExcludedBy,
     FixedConditionalTechnology,
     Requires,
+    TechnologyTarget,
     UnitLevel,
 )
 
@@ -104,7 +110,7 @@ def test_construction_period_shares_are_fractions():
 def test_run_configuration_resolves_paths_relative_to_the_config_file():
     configuration = load_run_configuration(CONFIG)
 
-    assert configuration.zensus_directory == (CONFIG.parent / ".." / "additional-information").resolve()
+    assert configuration.reference.zensus_directory == (CONFIG.parent / ".." / "additional-information").resolve()
 
 
 def test_run_configuration_reads_the_pv_fallback():
@@ -116,13 +122,50 @@ def test_run_configuration_reads_the_pv_fallback():
 def test_run_configuration_reads_the_heat_pump_sizing():
     configuration = load_run_configuration(CONFIG)
 
-    assert configuration.settings.sizing.heat_pump.ventilation == Ventilation(
-        air_change_per_hour=0.5, airtight_air_change_per_hour=0.25, airtight_from_year=1995,
-        leaky_air_change_per_hour=1.0, leaky_before_year=1977, room_height_m=2.5)
     assert configuration.settings.sizing.heat_pump.blocking_hours_per_day == 0
     assert configuration.settings.sizing.thermal_storage == BufferStorageRule(
         litres_per_kw=20, litres_per_kw_and_blocking_hour=35)
-    assert configuration.heat_loss_schema == "ro_heat"
+
+
+def test_run_configuration_reads_the_building_description_rules():
+    building = load_run_configuration(CONFIG).settings.building
+
+    assert building.ventilation == Ventilation(
+        air_change_per_hour=0.5, airtight_air_change_per_hour=0.25, airtight_from_year=1995,
+        leaky_air_change_per_hour=1.0, leaky_before_year=1977, room_height_m=2.5)
+    assert building.supply_temperature == SupplyTemperatureRule()
+    np.testing.assert_array_equal(building.refurbishment.shares, BuildingSettings().refurbishment.shares)
+    assert (building.indoor_temperature_c, building.thermal_mass_class) == (20.0, "medium")
+
+
+def test_technology_targets_and_counts_are_read(tmp_path):
+    content = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    content["objecttypegenerator"]["technology_targets"] = {"pv": {"total": 0.3, "alpha": 0.2}}
+    content["objecttypegenerator"]["technology_counts"] = {"05374040": {"pv": 1200}}
+    path = tmp_path / CONFIG.name
+    path.write_text(yaml.safe_dump(content), encoding="utf-8")
+
+    settings = load_run_configuration(path).settings
+
+    assert settings.technology_targets == {"pv": TechnologyTarget(total=0.3, alpha=0.2)}
+    assert settings.technology_counts == {"05374040": {"pv": 1200}}
+
+
+def test_technology_counts_need_quoted_municipality_keys(tmp_path):
+    text = CONFIG.read_text(encoding="utf-8").replace("technology_counts: {}", "technology_counts: {05374040: {pv: 1}}")
+    path = tmp_path / CONFIG.name
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ParameterFileError, match="quoted 8-digit"):
+        load_run_configuration(path)
+
+
+def test_tabula_table_without_a_column_is_refused(tmp_path):
+    path = tmp_path / "tabula.csv"
+    pd.read_csv(package_file("tabula/tabula_de.csv")).drop(columns="g_value").to_csv(path, index=False)
+
+    with pytest.raises(ParameterFileError, match="g_value"):
+        load_tabula(path)
 
 
 def test_run_configuration_reads_the_database_connection():
@@ -142,7 +185,7 @@ def test_run_configuration_without_database_section_has_no_connection(tmp_path):
 
 
 def test_design_temperatures_keep_the_leading_zeros_of_the_postcodes():
-    temperatures = load_design_temperatures(load_run_configuration(CONFIG).design_temperatures_path)
+    temperatures = load_design_temperatures(load_run_configuration(CONFIG).reference.design_temperatures)
 
     assert temperatures.of_buildings(("01067", "52062"), np.full(2, np.nan), np.full(2, np.nan)).tolist() == [
         -12.3, -7.1]

@@ -7,7 +7,7 @@
 | [Zensus 2022 tables](#zensus-2022-tables) | household sizes, owner-occupancy rates, construction forms | municipality | households, tenure, weights, municipality types | dl-de/by-2-0 |
 | [KfW-Energiewendebarometer](#kfw-energiewendebarometer) | shares of households with each technology | Germany, by group | technology distribution | © KfW |
 | [Marktstammdatenregister](#marktstammdatenregister) | power of PV and plug-in units, capacity of batteries | unit | sizing of PV, battery, balcony PV | dl-de/by-2-0 |
-| [ro-heat](#ro-heat) | transmission heat loss, window replacement year | building | heat pump sizing | see InfDB |
+| [TABULA](#tabula) | U-values, reference areas and g-value of the German archetypes in three refurbishment variants | archetype | building description | no licence stated (IWU) |
 | [Design outdoor temperatures](#design-outdoor-temperatures) | design outdoor temperature and annual mean temperature | postcode | heat pump sizing | MIT (districtgenerator) |
 | [Standards and guidelines](#standards-and-guidelines) | calculation procedures and default values | – | heat pump and thermal storage sizing | © DIN / VDI |
 
@@ -63,7 +63,7 @@ The values are in `src/objecttypegenerator/data/kfw/kfw_2025.yaml`, each with it
 
 The Marktstammdatenregister (MaStR) of the Bundesnetzagentur registers all electricity generation and storage units
 in Germany ([MaStR](references.md#mastr)). Its bulk export is downloaded with
-[open-mastr](references.md#open-mastr) (`objecttypegenerator download-mastr`); `objecttypegenerator derive-mastr`
+[open-mastr](references.md#open-mastr) (`download_mastr`); `derive_mastr_distributions`
 derives the size distributions described on the pages of [PV](technologies/pv.md#sizing),
 [battery](technologies/battery.md#sizing) and [balcony PV](technologies/balcony-pv.md#sizing). The MaStR is not part
 of the InfDB.
@@ -81,18 +81,22 @@ adds `roof_pv_potential_kwp` per building: the sum over its roof parts, and 0 fo
 without any, which then has no suitable roof. See
 [rooftop PV](technologies/pv.md#fitting-to-the-roof).
 
-## ro-heat
+## TABULA
 
-ro-heat is a tool of the InfDB that builds a thermal model of every building
-([ro-heat](references.md#ro-heat)). It assigns TABULA constructions ([TABULA](references.md#tabula)) by building
-type and construction year class to the envelope surfaces of the building, assumes a window area of 0.2 m² per m²
-heated area and simulates the refurbishment of walls, roof and windows with normally distributed lifetimes. The
-ObjectTypeGenerator uses
+The German residential building typology of TABULA/EPISCOPE ([TABULA](references.md#tabula)), from the IWU workbook
+([TABULA calculator](references.md#tabula-calculator), sheet `Calc.Set.Building`). The package keeps the national generic
+buildings `DE.N.<SFH|TH|MFH|AB>.<class>.Gen.ReEx.001` in the variants .001 (existing state), .002 (usual
+refurbishment) and .003 (advanced refurbishment): 40 archetypes, 120 rows, in
+`src/objecttypegenerator/data/tabula/tabula_de.csv`. The script `extract_tabula.py` next to it extracts the table
+from the workbook and checks it; `source.txt` records the download and the columns. The workbook states no licence.
 
-| Table | Column | Used as |
-| --- | --- | --- |
-| `ro_heat.buildings_rc` | `resistance` | transmission heat loss \(H_T = 1/R\) |
-| `ro_heat.buildings_refurbished_status` | `window` | year of the last window replacement, if later than ro-heat's construction year |
+| Column | Content |
+| --- | --- |
+| `archetype`, `building_type`, `first_year`, `last_year`, `variant` | archetype code, type, year class, variant |
+| `u_<element>_w_per_m2k` | effective U-value of the element class (wall, roof, floor, window) |
+| `area_<element>_m2` | reference area of the element class |
+| `g_value` | total solar energy transmittance of the windows |
+| `reference_floor_area_m2`, `transmission_w_per_k`, `heat_need_kwh_per_m2a` | published reference values, used by the tests |
 
 ## Design outdoor temperatures
 

@@ -1,39 +1,43 @@
-# Running on the InfDB
+# InfDB adapters
 
-The ObjectTypeGenerator is designed to run on the [InfDB](../data-sources.md#infdb), a PostgreSQL/PostGIS
-database that holds buildings, their geometry and derived attributes. It reads the residential buildings of a
-municipality from the input schema and writes its results into an output schema of the same database.
+The [InfDB](../data-sources.md#infdb) is a PostgreSQL/PostGIS database that holds buildings, their geometry and
+derived attributes. The InfDB adapters read the residential buildings of a municipality from its input schema and
+write results into an output schema of the same database. In the simuflex pipeline the orchestrator reads the InfDB
+itself; the adapters serve programs that use the generator on the InfDB directly.
 
-## Workflow
+## Reading and writing
 
-1. **Prepare the InfDB.** Import the buildings and run the basedata step, which estimates occupants, households,
-   building types and construction years and computes the envelope surfaces of each building.
-2. **Run ro-heat** for the municipality. The InfDB tool ro-heat assigns TABULA constructions to the building
-   envelope and stores the transmission heat loss and the refurbishment state of each building. Heat pumps need it
-   for their [sizing](../technologies/heat-pump.md#sizing):
+Prepare the InfDB first: import the buildings and run the basedata step, which estimates occupants, households,
+building types and construction years.
 
-    ```bash
-    bash tools/tools.sh -t ro-heat <AGS>       # in the InfDB tool repository
-    ```
+```python
+from pathlib import Path
 
-3. **Run the ObjectTypeGenerator:**
+from objecttypegenerator import api
+from objecttypegenerator.adapters.infdb import InfdbBuildingSource, InfdbResultSink, connect_to_infdb
+from objecttypegenerator.adapters.parameter_files import load_run_configuration
+from objecttypegenerator.application.input_schema import empty_surfaces
 
-    ```bash
-    uv sync --extra infdb
-    uv run objecttypegenerator run --ags 05374040      # one or more municipality keys (AGS)
-    ```
+configuration = load_run_configuration(Path("configs/config-objecttypegenerator.yml"))
+engine = connect_to_infdb(configuration.database)
+reference = api.load_reference_data(configuration.reference, configuration.settings)
 
-    Without `--ags` the municipalities are taken from the environment variable `AGS`, else all municipalities
-    with residential buildings are processed.
+buildings = InfdbBuildingSource(engine, input_schema=configuration.input_schema).load("05374040")
+result = api.generate(buildings, empty_surfaces(), reference, configuration.settings)
+InfdbResultSink(engine, output_schema=configuration.output_schema,
+                input_schema=configuration.input_schema).write(result, "05374040")
+```
 
-If step 2 is missing, heat pumps are still distributed, but they and their thermal storage stay unsized. The run
-logs a warning and reports the count in the diagnostics (`unsized_heat_pumps`).
+The InfDB source reads no LOD2 surfaces: in the simuflex pipeline the orchestrator reads them from the InfDB and
+passes them in. Without surfaces the buildings have no [building envelope](../methodology/building-description.md):
+heat pumps are distributed, but they and their thermal storage stay unsized, and rooftop PV is not placed on roof
+surfaces. The diagnostics report the counts (`unsized_heat_pumps`, `unenclosed_buildings`).
 
 The database connection is set in the `database` section of the [configuration](configuration.md).
 
 ## Result tables
 
-`--sink infdb` (the default) writes into the output schema (`data.output.schema`, default `objecttypegenerator`):
+`InfdbResultSink` writes into the output schema (`data.output.schema`, default `objecttypegenerator`):
 
 | Object | Content | Key / geometry |
 | --- | --- | --- |
@@ -42,7 +46,7 @@ The database connection is set in the `database` section of the [configuration](
 | `buildings_map` (view) | `buildings` plus the object types of its households, e.g. `PV+BAT ×3, keine ×1` | building footprint (MultiPolygon, EPSG:25832) |
 | `households_map` (view) | `households` | building centroid (Point, EPSG:25832) |
 
-Each run replaces the rows of the processed municipalities in one transaction and adds an entry to
+Each write replaces the rows of its municipality in one transaction and adds an entry to
 `public.changelog`. The two views are recreated after every write.
 
 ## Viewing the results in QGIS
