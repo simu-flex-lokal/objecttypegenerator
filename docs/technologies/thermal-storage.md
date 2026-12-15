@@ -3,7 +3,7 @@
 | Drawn per | building |
 | --- | --- |
 | Extensions | E1: requires a heat pump, \(p(\text{storage} \mid \text{heat pump}) = 1\) |
-| Output | `waermespeicher_vorhanden`, `waermespeicher_volumen_l` (volume in litres) |
+| Output | `waermespeicher_vorhanden`, `waermespeicher_volumen_l` (volume in litres), `waermespeicher_kapazitaet_kwh`, `waermespeicher_bereitschaftsverlust_kw`, `waermespeicher_wirkungsgrad` |
 
 The thermal storage combines the **heating buffer** and the **domestic hot water storage** of a building with heat
 pump in one volume.
@@ -67,9 +67,23 @@ persons:
 V = 7.63 \cdot 20 + 2 \cdot 25 \cdot 2 = 153 + 100 = 253\ \text{l}.
 \]
 
+## Technical parameters
+
+The dispatch sees the storage through three parameters (`sizing.thermal_storage_parameters`):
+
+- **Capacity** \(Q = V \cdot c_w \cdot \Delta\theta\), the heat the water holds over its usable temperature spread
+  \(\Delta\theta = 10\) K, with \(c_w = 1.163\) Wh/(l K).
+- **Standby loss** \(S = 12 + 5.93 \cdot V^{0.4}\) W with \(V\) in litres, the limit of energy label class B for hot
+  water storage tanks (Regulation (EU) No 812/2013, annex II), constant over time.
+- **Efficiency** 0.99 per direction, charging and discharging each. A lossless storage would cost nothing to cycle,
+  and within an interval of constant price the dispatch would return an arbitrary schedule of it.
+
+For the example, \(Q = 253 \cdot 1.163 \cdot 10\) Wh = 2.94 kWh and \(S = 12 + 5.93 \cdot 253^{0.4}\) W = 66.2 W.
+
 ## Limitations
 
 - Buffer and hot water storage are summed into one volume; whether they are one combined tank or two tanks is not
   decided.
 - Buildings whose heat pump is unsized (no transmission heat loss) also get no storage volume.
-- Standby losses and circulation are not included (see [Heat pump](heat-pump.md#limitations)).
+- Circulation is not included (see [Heat pump](heat-pump.md#limitations)); the standby loss enters the dispatch only,
+  not the sizing.

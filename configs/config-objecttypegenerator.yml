@@ -41,12 +41,19 @@ objecttypegenerator:
         pv_kwp_per_m2: 0.205 # module power per m² (Agora Energiewende)
         pv_size_classes_kwp: [0, 1, 2, 5, 10, 15, 20, 30] # class edges; 30 kWp = household limit of the MaStR filter
         battery_kwh_per_kwp: {fixed: 1.0} # placeholder; PLANNING.md derives the ratio from MaStR
+        battery_c_rate_per_h: 0.5 # charge and discharge power per kWh of capacity; placeholder
         balcony_pv_kwp: {fixed: 0.8} # placeholder; 800 W feed-in limit
+        balcony_pv_plane: {tilt_deg: 90, azimuth_deg: 180} # vertical at the railing, facing south; placeholder
         heat_pump: # design heat load of the building description plus hot water after VDI 4645 (PLANNING.md, section 5)
             blocking_hours_per_day: 0 # utility blocking times (VDI 4645, equation 5); none under §14a EnWG since 2024
         thermal_storage: # heating buffer after VDI 4645, 8.8.4, plus hot water storage after VDI 4645, 9.5
             litres_per_kw: 20 # run time, switching, defrosting
             litres_per_kw_and_blocking_hour: 35 # 30-40 l per kW and hour of blocking time
+        thermal_storage_parameters: # the storage as the dispatch sees it
+            temperature_spread_k: 10 # usable swing of the stored water
+            efficiency_ratio: 0.99 # per direction; a lossless storage leaves the dispatch an arbitrary schedule
+            standby_loss_base_w: 12.0 # S = a + b·V^0.4 (W, V in l): limit of energy label class B,
+            standby_loss_volume_w: 5.93 # Regulation (EU) No 812/2013, annex II
     building_description: # TABULA archetype, refurbishment state and design heat load per building (D17)
         indoor_temperature_c: 20.0 # dwellings, DIN EN 12831-1 table B.14 / DIN/TS 12831-1 table 32
         ventilation: # air change n_build after DIN EN 12831-1 table B.12; construction year and window state

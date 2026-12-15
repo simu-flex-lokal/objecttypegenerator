@@ -12,6 +12,7 @@ from objecttypegenerator.domain.errors import InputValidationError
 from objecttypegenerator.domain.hot_water import hot_water_demand
 from objecttypegenerator.domain.tabula import SUBSTITUTE_TYPES
 from objecttypegenerator.domain.technologies import TechnologyTarget
+from objecttypegenerator.domain.technology_parameters import PvPlane
 from tests.application.synthetic import LARGE_CITY, RURAL, synthetic_buildings, synthetic_reference, synthetic_surfaces
 
 SETTINGS = RunSettings()
@@ -73,6 +74,44 @@ def test_sizes_exist_exactly_where_the_technology_is_present(result):
     present = result.buildings["pv_vorhanden"]
 
     assert result.buildings["pv_leistung_kwp"].notna().equals(present)
+
+
+def test_battery_power_follows_its_capacity_at_the_c_rate(result):
+    batteries = result.buildings
+
+    np.testing.assert_allclose(batteries["batterie_leistung_kw"], 0.5 * batteries["batterie_kapazitaet_kwh"])
+    assert batteries["batterie_leistung_kw"].notna().equals(batteries["batterie_vorhanden"])
+
+
+def test_thermal_storage_parameters_follow_its_volume(result):
+    """1.163 Wh/(l·K) over 10 K; standby loss 12 + 5.93·V^0.4 W; efficiency 0.99 per direction."""
+    storages = result.buildings[result.buildings["waermespeicher_volumen_l"].notna()]
+    volume_l = storages["waermespeicher_volumen_l"]
+
+    np.testing.assert_allclose(storages["waermespeicher_kapazitaet_kwh"], volume_l * 1.163e-2)
+    np.testing.assert_allclose(storages["waermespeicher_bereitschaftsverlust_kw"],
+                               (12.0 + 5.93 * volume_l ** 0.4) / 1000)
+    assert storages["waermespeicher_wirkungsgrad"].eq(0.99).all()
+    assert not storages.empty
+
+
+def test_balcony_pv_hangs_vertical_facing_south(result):
+    households = result.households
+    balcony = households[households["balkonkraftwerk_vorhanden"]]
+
+    assert balcony["balkonkraftwerk_neigung_grad"].eq(90.0).all()
+    assert balcony["balkonkraftwerk_azimut_grad"].eq(180.0).all()
+    assert households.loc[~households["balkonkraftwerk_vorhanden"], "balkonkraftwerk_neigung_grad"].isna().all()
+    assert not balcony.empty
+
+
+def test_the_balcony_pv_plane_is_a_setting(reference, buildings):
+    plane = PvPlane(tilt_deg=60.0, azimuth_deg=135.0)
+    settings = replace(SETTINGS, sizing=replace(SETTINGS.sizing, balcony_pv_plane=plane))
+
+    balcony = generate(buildings, reference, settings).households.query("balkonkraftwerk_vorhanden")
+
+    assert balcony[["balkonkraftwerk_neigung_grad", "balkonkraftwerk_azimut_grad"]].eq([60.0, 135.0]).all().all()
 
 
 def test_every_building_has_the_archetype_of_its_type_and_construction_year(result, buildings):

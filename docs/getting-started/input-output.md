@@ -57,8 +57,10 @@ Sizes are empty where a technology is absent. Column names are German, as in the
 | `eigentuemeranteil` | share of owner households in the building |
 | `pv_vorhanden`, `pv_leistung_kwp` | rooftop PV and its peak power in kWp |
 | `batterie_vorhanden`, `batterie_kapazitaet_kwh` | battery storage and its usable capacity in kWh |
+| `batterie_leistung_kw` | its charge and discharge power in kW |
 | `waermepumpe_vorhanden`, `waermepumpe_leistung_kw` | heat pump as main heating and its heating power in kW |
 | `waermespeicher_vorhanden`, `waermespeicher_volumen_l` | thermal storage and its volume in litres |
+| `waermespeicher_kapazitaet_kwh`, `waermespeicher_bereitschaftsverlust_kw`, `waermespeicher_wirkungsgrad` | the heat it holds in kWh, its standby loss in kW and its efficiency per direction |
 
 ### Households
 
@@ -70,6 +72,7 @@ Sizes are empty where a technology is absent. Column names are German, as in the
 | `eigentum` | `true` for owner households, `false` for tenants |
 | `eauto_vorhanden` | the household owns an electric vehicle |
 | `balkonkraftwerk_vorhanden`, `balkonkraftwerk_leistung_kwp` | balcony PV and its peak power in kWp |
+| `balkonkraftwerk_neigung_grad`, `balkonkraftwerk_azimut_grad` | the plane of its modules: tilt from the horizontal and azimuth clockwise from north (180 = south), in degrees |
 | `objekttyp` | object type: the technologies of the building and the household, e.g. `PV+BAT+WP+WS+EV`; `keine` if none |
 
 The abbreviations in `objekttyp` are, in this order: `PV` rooftop PV, `BAT` battery, `WP` heat pump, `WS` thermal

@@ -15,8 +15,9 @@ from objecttypegenerator.domain.draws import Draw
 
 @dataclass(frozen=True)
 class MunicipalityOutcome:
-    """Buildings, households, building description, drawn technologies and their sizes; ``roof_pv_kwp`` holds the
-    PV per surface of the description's envelope."""
+    """Buildings, households, building description, drawn technologies, their sizes and the technical parameters that
+    follow from them (per technology, by parameter); ``roof_pv_kwp`` holds the PV per surface of the description's
+    envelope."""
 
     buildings: BuildingInputs
     population: Population
@@ -27,3 +28,4 @@ class MunicipalityOutcome:
     description: BuildingDescription
     sizes: Mapping[str, FloatArray] = field(default_factory=dict)
     roof_pv_kwp: FloatArray = field(default_factory=lambda: np.zeros(0))
+    parameters: Mapping[str, Mapping[str, FloatArray]] = field(default_factory=dict)

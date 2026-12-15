@@ -70,10 +70,12 @@ Solarkataster only. See [Building description](docs/methodology/building-descrip
 
 - **buildings:** `building_objectid, gemeindeschluessel, haustyp, gemeindetyp, baujahr, personen, haushalte,
   haushalte_neu_geschaetzt, eigentuemeranteil, pv_vorhanden, pv_leistung_kwp, batterie_vorhanden,
-  batterie_kapazitaet_kwh, waermepumpe_vorhanden, waermepumpe_leistung_kw, waermespeicher_vorhanden,
-  waermespeicher_volumen_l`
+  batterie_kapazitaet_kwh, batterie_leistung_kw, waermepumpe_vorhanden, waermepumpe_leistung_kw,
+  waermespeicher_vorhanden, waermespeicher_volumen_l, waermespeicher_kapazitaet_kwh,
+  waermespeicher_bereitschaftsverlust_kw, waermespeicher_wirkungsgrad`
 - **households:** `building_objectid, gemeindeschluessel, haushalt_nr, personen, eigentum, eauto_vorhanden,
-  balkonkraftwerk_vorhanden, balkonkraftwerk_leistung_kwp, objekttyp` (e.g. `PV+BAT+WP+WS+EV`, `keine`)
+  balkonkraftwerk_vorhanden, balkonkraftwerk_leistung_kwp, balkonkraftwerk_neigung_grad,
+  balkonkraftwerk_azimut_grad, objekttyp` (e.g. `PV+BAT+WP+WS+EV`, `keine`)
 - **building_physics:** `objectid, tabula_archetype, heated_area_m2, g_value, thermal_mass_class,
   transmission_w_per_k, ventilation_w_per_k, design_outdoor_temperature_c, design_heat_load_kw,
   supply_temperature_c, hot_water_kwh_per_day`

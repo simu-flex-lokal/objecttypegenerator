@@ -3,7 +3,7 @@
 | Drawn per | building |
 | --- | --- |
 | Extensions | E1: requires rooftop PV |
-| Output | `batterie_vorhanden`, `batterie_kapazitaet_kwh` (usable capacity in kWh) |
+| Output | `batterie_vorhanden`, `batterie_kapazitaet_kwh` (usable capacity in kWh), `batterie_leistung_kw` (charge and discharge power in kW) |
 
 ## Distribution
 
@@ -45,6 +45,9 @@ whether or not they are linked to a PV unit, and exactly that many buildings wit
 
 **Fallback.** Without the MaStR file \(r = 1.0\) kWh/kWp (`sizing.battery_kwh_per_kwp`), close to the typical
 ratio in the register.
+
+**Power.** The battery charges and discharges with at most \(P = c \cdot C\), with the C-rate \(c = 0.5\) per
+hour (`sizing.battery_c_rate_per_h`), a placeholder.
 
 ## Limitations
 

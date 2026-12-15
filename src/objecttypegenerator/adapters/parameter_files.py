@@ -42,6 +42,7 @@ from objecttypegenerator.domain.technologies import (
     TechnologyTarget,
     UnitLevel,
 )
+from objecttypegenerator.domain.technology_parameters import PvPlane, ThermalStorageParameters
 
 PACKAGE_PREFIX = "package:"
 PERCENT = 100.0
@@ -310,10 +311,16 @@ def _sizing_settings(entry: Mapping[str, Any]) -> SizingSettings:
         pv_kwp_per_m2=float(entry.get("pv_kwp_per_m2", defaults.pv_kwp_per_m2)),
         pv_size_classes_kwp=_optional(entry, "pv_size_classes_kwp", lambda e: tuple(float(v) for v in e),
                                       default=defaults.pv_size_classes_kwp),
+        battery_c_rate_per_h=float(entry.get("battery_c_rate_per_h", defaults.battery_c_rate_per_h)),
         balcony_pv_kwp=_optional(entry, "balcony_pv_kwp", _distribution, default=defaults.balcony_pv_kwp),
+        balcony_pv_plane=_optional(entry, "balcony_pv_plane", lambda e: PvPlane(**e),
+                                   default=defaults.balcony_pv_plane),
         heat_pump=_optional(entry, "heat_pump", _heat_pump_sizing, default=defaults.heat_pump),
         thermal_storage=_optional(entry, "thermal_storage", lambda e: BufferStorageRule(**e),
                                   default=defaults.thermal_storage),
+        thermal_storage_parameters=_optional(entry, "thermal_storage_parameters",
+                                             lambda e: ThermalStorageParameters(**e),
+                                             default=defaults.thermal_storage_parameters),
     )
 
 

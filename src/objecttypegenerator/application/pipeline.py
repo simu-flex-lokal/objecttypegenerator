@@ -33,6 +33,7 @@ from objecttypegenerator.application.technology_sizing import (
     PV,
     roof_pv_kwp,
     size_technologies,
+    technology_parameters,
     without_suitable_roof,
 )
 from objecttypegenerator.domain.arrays import IntArray
@@ -97,7 +98,8 @@ def generate_municipality(
     outcome = _distributed(_stock(buildings, reference, settings, streams=streams), reference, settings,
                            streams=streams)
     with_sizes = replace(outcome, sizes=size_technologies(outcome, settings.sizing, rng_for=streams.for_step))
-    return replace(with_sizes, roof_pv_kwp=roof_pv_kwp(with_sizes, settings.sizing))
+    return replace(with_sizes, roof_pv_kwp=roof_pv_kwp(with_sizes, settings.sizing),
+                   parameters=technology_parameters(with_sizes, settings.sizing))
 
 
 def _stock(

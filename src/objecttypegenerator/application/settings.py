@@ -20,6 +20,7 @@ from objecttypegenerator.domain.sizing import (
 )
 from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
 from objecttypegenerator.domain.technologies import TechnologyTarget
+from objecttypegenerator.domain.technology_parameters import PvPlane, ThermalStorageParameters
 
 THERMAL_MASS_CLASSES = ("very light", "light", "medium", "heavy", "very heavy")  # DIN EN ISO 13790, table 12
 
@@ -73,7 +74,9 @@ class HeatPumpSizing:
 
 @dataclass(frozen=True)
 class SizingSettings:
-    """Size distributions; MaStR-derived quantiles replace the fallbacks where available."""
+    """Size distributions, MaStR-derived quantiles replacing the fallbacks where available, and the technical
+    parameters that follow from the sizes: the C-rate of the batteries (1/h), the plane of balcony PV and the
+    parameters of the thermal storage."""
 
     pv_kwp: Mapping[HouseType, Distribution] = field(
         default_factory=lambda: {HouseType.EFH_ZFH: Uniform(3.0, 10.0), HouseType.MFH: Uniform(5.0, 20.0)}
@@ -84,9 +87,17 @@ class SizingSettings:
     pv_kwp_per_m2: float = 0.205
     pv_size_classes_kwp: tuple[float, ...] = PV_SIZE_CLASS_EDGES_KWP
     battery_kwh_per_kwp: Distribution = field(default_factory=lambda: Fixed(1.0))
+    battery_c_rate_per_h: float = 0.5
     balcony_pv_kwp: Distribution = field(default_factory=lambda: Fixed(0.8))
+    # Balcony PV hangs at the railing; the data hold no orientation, so it is taken vertical and facing south.
+    balcony_pv_plane: PvPlane = field(default_factory=lambda: PvPlane(tilt_deg=90.0, azimuth_deg=180.0))
     heat_pump: HeatPumpSizing = field(default_factory=HeatPumpSizing)
     thermal_storage: BufferStorageRule = field(default_factory=BufferStorageRule)
+    thermal_storage_parameters: ThermalStorageParameters = field(default_factory=ThermalStorageParameters)
+
+    def __post_init__(self) -> None:
+        if not self.battery_c_rate_per_h > 0:
+            raise ParameterError("battery_c_rate_per_h must be positive")
 
 
 @dataclass(frozen=True)

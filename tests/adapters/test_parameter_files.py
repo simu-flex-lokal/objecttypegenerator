@@ -29,6 +29,7 @@ from objecttypegenerator.domain.technologies import (
     TechnologyTarget,
     UnitLevel,
 )
+from objecttypegenerator.domain.technology_parameters import PvPlane, ThermalStorageParameters
 
 KFW_2025 = resolve_path("package:kfw/kfw_2025.yaml", Path.cwd())
 CONFIG = Path(__file__).parents[2] / "configs" / "config-objecttypegenerator.yml"
@@ -125,6 +126,15 @@ def test_run_configuration_reads_the_heat_pump_sizing():
     assert configuration.settings.sizing.heat_pump.blocking_hours_per_day == 0
     assert configuration.settings.sizing.thermal_storage == BufferStorageRule(
         litres_per_kw=20, litres_per_kw_and_blocking_hour=35)
+
+
+def test_run_configuration_reads_the_technical_parameters():
+    sizing = load_run_configuration(CONFIG).settings.sizing
+
+    assert sizing.battery_c_rate_per_h == 0.5
+    assert sizing.balcony_pv_plane == PvPlane(tilt_deg=90.0, azimuth_deg=180.0)
+    assert sizing.thermal_storage_parameters == ThermalStorageParameters(
+        temperature_spread_k=10.0, efficiency_ratio=0.99, standby_loss_base_w=12.0, standby_loss_volume_w=5.93)
 
 
 def test_run_configuration_reads_the_building_description_rules():

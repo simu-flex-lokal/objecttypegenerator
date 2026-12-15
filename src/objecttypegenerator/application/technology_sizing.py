@@ -1,4 +1,5 @@
-"""Sizing of the distributed technologies; one sizer per technology, in dependency order."""
+"""Sizing of the distributed technologies, one sizer per technology in dependency order, and the technical parameters
+that follow from the sizes."""
 
 from dataclasses import dataclass
 from typing import Callable, Mapping
@@ -13,6 +14,12 @@ from objecttypegenerator.domain.draws import Draw
 from objecttypegenerator.domain.roof_pv import faces_upward, place_pv
 from objecttypegenerator.domain.sizing import size_battery, size_heat_pump, size_pv, size_thermal_storage, sized
 from objecttypegenerator.domain.tabula import Element
+from objecttypegenerator.domain.technology_parameters import (
+    battery_power_kw,
+    thermal_storage_capacity_kwh,
+    thermal_storage_standby_loss_kw,
+    where_sized,
+)
 
 PV, BATTERY, HEAT_PUMP, THERMAL_STORAGE, ELECTRIC_VEHICLE, BALCONY_PV = (
     "pv", "battery", "heat_pump", "thermal_storage", "electric_vehicle", "balcony_pv")
@@ -42,6 +49,13 @@ def size_technologies(
         if name in outcome.draws:
             sizes[name] = sizer(SizingInput(outcome, dict(sizes), settings, rng_for))
     return sizes
+
+
+def technology_parameters(outcome: MunicipalityOutcome, settings: SizingSettings) -> dict[str, dict[str, FloatArray]]:
+    """Per sized technology that has them, the technical parameters that follow from its size, by parameter; NaN where
+    the technology is absent."""
+    return {name: parameterize(outcome.sizes[name], settings)
+            for name, parameterize in PARAMETERIZERS.items() if name in outcome.sizes}
 
 
 def roof_pv_potential_kwp(buildings: BuildingInputs, settings: SizingSettings) -> FloatArray:
@@ -110,4 +124,29 @@ SIZERS: dict[str, Callable[[SizingInput], FloatArray]] = {
     HEAT_PUMP: _heat_pump_kw,
     THERMAL_STORAGE: _thermal_storage_litres,
     BALCONY_PV: _balcony_pv_kwp,
+}
+
+
+def _battery_parameters(capacity_kwh: FloatArray, settings: SizingSettings) -> dict[str, FloatArray]:
+    return {"power_kw": battery_power_kw(capacity_kwh, settings.battery_c_rate_per_h)}
+
+
+def _thermal_storage_parameters(volume_l: FloatArray, settings: SizingSettings) -> dict[str, FloatArray]:
+    parameters = settings.thermal_storage_parameters
+    return {
+        "capacity_kwh": thermal_storage_capacity_kwh(volume_l, parameters),
+        "standby_loss_kw": thermal_storage_standby_loss_kw(volume_l, parameters),
+        "efficiency_ratio": where_sized(volume_l, parameters.efficiency_ratio),
+    }
+
+
+def _balcony_pv_parameters(kwp: FloatArray, settings: SizingSettings) -> dict[str, FloatArray]:
+    plane = settings.balcony_pv_plane
+    return {"tilt_deg": where_sized(kwp, plane.tilt_deg), "azimuth_deg": where_sized(kwp, plane.azimuth_deg)}
+
+
+PARAMETERIZERS: dict[str, Callable[[FloatArray, SizingSettings], dict[str, FloatArray]]] = {
+    BATTERY: _battery_parameters,
+    THERMAL_STORAGE: _thermal_storage_parameters,
+    BALCONY_PV: _balcony_pv_parameters,
 }

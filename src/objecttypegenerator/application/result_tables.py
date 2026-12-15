@@ -26,6 +26,16 @@ SIZE_COLUMNS = {
     "thermal_storage": "waermespeicher_volumen_l",
     "balcony_pv": "balkonkraftwerk_leistung_kwp",
 }
+#: The technical parameters that follow from a size, per technology (``technology_parameters``).
+PARAMETER_COLUMNS = {
+    "battery": {"power_kw": "batterie_leistung_kw"},
+    "thermal_storage": {
+        "capacity_kwh": "waermespeicher_kapazitaet_kwh",
+        "standby_loss_kw": "waermespeicher_bereitschaftsverlust_kw",
+        "efficiency_ratio": "waermespeicher_wirkungsgrad",
+    },
+    "balcony_pv": {"tilt_deg": "balkonkraftwerk_neigung_grad", "azimuth_deg": "balkonkraftwerk_azimut_grad"},
+}
 HOUSE_TYPE_LABELS = {HouseType.EFH_ZFH: "EFH/ZFH", HouseType.MFH: "MFH"}
 MUNICIPALITY_TYPE_LABELS = {
     MunicipalityType.RURAL: "Landgemeinde",
@@ -112,6 +122,8 @@ def _technology_columns(outcome: MunicipalityOutcome, level: UnitLevel) -> dict[
             columns[PRESENCE_COLUMNS.get(name, f"{name}_vorhanden")] = draw.present
             if name in outcome.sizes:
                 columns[SIZE_COLUMNS.get(name, f"{name}_groesse")] = outcome.sizes[name]
+            for parameter, values in outcome.parameters.get(name, {}).items():
+                columns[PARAMETER_COLUMNS[name][parameter]] = values
     return columns
 
 

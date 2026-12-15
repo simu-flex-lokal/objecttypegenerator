@@ -3,7 +3,7 @@
 | Drawn per | household |
 | --- | --- |
 | Extensions | E3: excluded by rooftop PV |
-| Output | `balkonkraftwerk_vorhanden`, `balkonkraftwerk_leistung_kwp` (peak power in kWp) |
+| Output | `balkonkraftwerk_vorhanden`, `balkonkraftwerk_leistung_kwp` (peak power in kWp), `balkonkraftwerk_neigung_grad`, `balkonkraftwerk_azimut_grad` (plane of the modules in degrees) |
 
 A balcony PV system (*Balkonkraftwerk*) is a small plug-in PV system that a household connects to a socket.
 
@@ -38,6 +38,11 @@ The peak power is drawn from the empirical distribution of plug-in solar units i
 
 **Fallback.** Without the MaStR file every system has 0.8 kWp (`sizing.balcony_pv_kwp`), the feed-in limit of
 800 W for plug-in systems in Germany.
+
+## Orientation
+
+The data hold no orientation of balcony PV. The modules are taken to hang vertically at the railing, facing south:
+tilt 90°, azimuth 180° (`sizing.balcony_pv_plane`), a placeholder for every household.
 
 ## Limitations
 
