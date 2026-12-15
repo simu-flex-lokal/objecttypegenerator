@@ -10,7 +10,7 @@ from objecttypegenerator.application.outcome import MunicipalityOutcome
 from objecttypegenerator.application.settings import SizingSettings
 from objecttypegenerator.domain.arrays import BoolArray, FloatArray
 from objecttypegenerator.domain.draws import Draw
-from objecttypegenerator.domain.roof_pv import place_pv
+from objecttypegenerator.domain.roof_pv import faces_upward, place_pv
 from objecttypegenerator.domain.sizing import size_battery, size_heat_pump, size_pv, size_thermal_storage, sized
 from objecttypegenerator.domain.tabula import Element
 
@@ -57,10 +57,10 @@ def pv_kwp_on_roof(roof_area_m2: FloatArray, settings: SizingSettings) -> FloatA
 
 
 def roof_pv_kwp(outcome: MunicipalityOutcome, settings: SizingSettings) -> FloatArray:
-    """PV in kWp per surface of the envelope: each building's system placed on its roof surfaces (``place_pv``),
-    0 on every other surface."""
+    """PV in kWp per surface of the envelope: each building's system placed on its upward-facing roof surfaces
+    (``place_pv``, ``faces_upward``), 0 on every other surface."""
     surfaces = outcome.description.envelope.surfaces
-    roofs = surfaces.element == Element.ROOF
+    roofs = (surfaces.element == Element.ROOF) & faces_upward(surfaces.tilt_deg)
     pv = outcome.sizes.get(PV, np.full(len(outcome.buildings), np.nan))
     placed = np.zeros(len(surfaces))
     placed[roofs] = place_pv(pv, surfaces.select(roofs), pv_kwp_on_roof(surfaces.area_m2[roofs], settings))

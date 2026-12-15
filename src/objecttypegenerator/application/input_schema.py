@@ -30,6 +30,7 @@ from objecttypegenerator.domain.categories import INFDB_HOUSE_TYPES
 from objecttypegenerator.domain.construction_years import INFDB_YEAR_CLASSES
 from objecttypegenerator.domain.envelope import Surfaces
 from objecttypegenerator.domain.errors import InputValidationError
+from objecttypegenerator.domain.roof_pv import faces_upward
 from objecttypegenerator.domain.tabula import Element
 
 REQUIRED_COLUMNS = ("objectid", "gemeindeschluessel", "building_type", "occupants", "households",
@@ -50,7 +51,7 @@ FULL_CIRCLE_DEG = 360.0
 @dataclass(frozen=True)
 class BuildingInputs:
     """Validated residential buildings of one Gemeinde, sorted by ``objectid``, with their LOD2 surfaces;
-    ``roof_area_m2`` is the area of a building's roof surfaces, NaN without any."""
+    ``roof_area_m2`` is the area of a building's upward-facing roof surfaces (``faces_upward``), NaN without any."""
 
     ags: str
     objectid: tuple[str, ...]
@@ -182,7 +183,7 @@ def _inputs(ags: str, frame: pd.DataFrame, surfaces: pd.DataFrame) -> BuildingIn
         mean_household_size_cell=_optional_numbers(frame, "mean_household_size_cell"),
         mean_dwelling_area_m2=_optional_numbers(frame, "mean_dwelling_area_m2"),
         postcode=_postcodes(frame),
-        roof_area_m2=lod2.area_by_building_m2(Element.ROOF, len(objectid)),
+        roof_area_m2=lod2.select(faces_upward(lod2.tilt_deg)).area_by_building_m2(Element.ROOF, len(objectid)),
         roof_pv_potential_kwp=_optional_numbers(frame, "roof_pv_potential_kwp"),
         surfaces=lod2,
     )

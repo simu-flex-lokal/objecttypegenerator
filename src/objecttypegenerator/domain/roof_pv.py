@@ -2,12 +2,18 @@
 
 import numpy as np
 
-from objecttypegenerator.domain.arrays import FloatArray
+from objecttypegenerator.domain.arrays import BoolArray, FloatArray
 from objecttypegenerator.domain.envelope import Surfaces
 
 SOUTH_DEG = 180.0
 FULL_CIRCLE_DEG = 360.0
 FLAT_ROOF_MAX_TILT_DEG = 10.0  # assumption: modules on a flat roof are mounted facing south
+MAX_PV_TILT_DEG = 90.0  # a roof surface tilted further faces downward (an overhang in LOD2) and carries no modules
+
+
+def faces_upward(tilt_deg: FloatArray) -> BoolArray:
+    """Whether a roof surface can carry PV: its tilt is at most MAX_PV_TILT_DEG."""
+    return tilt_deg <= MAX_PV_TILT_DEG
 
 
 def south_deviation_deg(tilt_deg: FloatArray, azimuth_deg: FloatArray) -> FloatArray:

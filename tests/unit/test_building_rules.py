@@ -8,7 +8,7 @@ from objecttypegenerator.domain.categories import ConstructionPeriod
 from objecttypegenerator.domain.envelope import Surfaces
 from objecttypegenerator.domain.errors import ParameterError
 from objecttypegenerator.domain.refurbishment import RefurbishmentShares, draw_variants
-from objecttypegenerator.domain.roof_pv import place_pv, south_deviation_deg
+from objecttypegenerator.domain.roof_pv import faces_upward, place_pv, south_deviation_deg
 from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
 from objecttypegenerator.domain.tabula import Element
 
@@ -88,3 +88,8 @@ def test_the_larger_of_two_equally_oriented_roofs_comes_first():
                      np.full(2, 180.0))
 
     np.testing.assert_allclose(place_pv(np.array([2.5]), roofs, np.array([1.0, 2.0])), [0.5, 2.0])
+
+
+def test_only_roofs_tilted_up_to_the_vertical_face_upward():
+    np.testing.assert_array_equal(faces_upward(np.array([0.0, 45.0, 90.0, 90.5, 180.0])),
+                                  [True, True, True, False, False])

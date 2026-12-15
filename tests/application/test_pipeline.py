@@ -285,6 +285,21 @@ def test_buildings_without_suitable_roof_get_no_rooftop_pv(reference):
     assert out.loc[out["pv_vorhanden"], "pv_leistung_kwp"].le(12.0).all()
 
 
+def test_roofs_facing_downward_carry_no_pv_and_add_no_potential(reference):
+    buildings = synthetic_buildings(1_000, (RURAL,))
+    upward = pd.DataFrame({"objectid": buildings["objectid"], "element": "roof", "area_m2": 30.0, "tilt_deg": 30.0,
+                           "azimuth_deg": 180.0})  # 30 m² · 0.4 · 0.205 kWp/m² = 2.46 kWp
+    downward = upward.assign(area_m2=100.0, tilt_deg=120.0, azimuth_deg=0.0)
+
+    out = run_generation(buildings, reference, SETTINGS, surfaces=pd.concat([upward, downward]))
+
+    roofs = out.building_surfaces
+    assert roofs.loc[roofs["tilt_deg"] > 90, "pv_kwp"].eq(0).all()
+    assert roofs.loc[roofs["tilt_deg"] <= 90, "pv_kwp"].gt(0).any()
+    assert out.buildings.loc[out.buildings["pv_vorhanden"], "pv_leistung_kwp"].le(2.46 + 1e-9).all()
+    assert out.diagnostics.unplaced_pv_systems == 0
+
+
 def test_given_roof_pv_potential_wins_over_the_roof_surfaces(reference):
     buildings = synthetic_buildings(1_000, (RURAL,))
     buildings["roof_pv_potential_kwp"] = np.where(np.arange(len(buildings)) % 2 == 0, 6.0, np.nan)
