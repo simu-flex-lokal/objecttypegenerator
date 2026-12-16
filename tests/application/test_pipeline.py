@@ -214,6 +214,16 @@ def test_municipality_result_does_not_depend_on_other_municipalities(reference, 
     pd.testing.assert_frame_equal(alone.buildings, together)
 
 
+def test_every_heat_pump_has_a_backup_heater_of_the_design_heat_load(result):
+    heat_pumps = result.buildings[result.buildings["waermepumpe_vorhanden"]]
+    heat_load = result.building_physics.set_index("objectid").loc[heat_pumps["building_objectid"],
+                                                                  "design_heat_load_kw"]
+
+    np.testing.assert_allclose(heat_pumps["heizstab_leistung_kw"], heat_load.to_numpy())
+    assert result.buildings["heizstab_leistung_kw"].notna().equals(result.buildings["waermepumpe_vorhanden"])
+    assert not heat_pumps.empty
+
+
 def test_buildings_without_surfaces_have_no_heat_loss_and_unsized_heat_pumps(reference):
     unsized = run_generation(synthetic_buildings(300, (RURAL,)), reference, SETTINGS)
 

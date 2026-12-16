@@ -29,6 +29,7 @@ SIZE_COLUMNS = {
 #: The technical parameters that follow from a size, per technology (``technology_parameters``).
 PARAMETER_COLUMNS = {
     "battery": {"power_kw": "batterie_leistung_kw"},
+    "heat_pump": {"backup_heater_kw": "heizstab_leistung_kw"},
     "thermal_storage": {
         "capacity_kwh": "waermespeicher_kapazitaet_kwh",
         "standby_loss_kw": "waermespeicher_bereitschaftsverlust_kw",

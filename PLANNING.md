@@ -305,6 +305,9 @@ $$
 | $\theta_{\text{int}}$ | 20 °C | Tabelle B.14, Wohnraum; in Abschnitt 8 ein Wert für das ganze Gebäude (D6); DIN/TS 12831-1, Tabelle 32 (D7) | `building_description.indoor_temperature_c` |
 | $Q_{\text{TW}}$ | bis 2 Haushalte und 10 Personen: 2 · 1,45 kWh je Person; sonst je Haushalt 2,1 kWh (1 Person) bzw. 5,845 kWh + 1 kWh Leitungsverluste | VDI 4645, 9.5.2 bzw. 9.5.1 und Anhang J (D8) | Konstanten in `domain/hot_water.py` |
 | $t_{\text{Sperr}}$ | 0 h/Tag | VDI 4645, Gleichung 5 (D8); §14a EnWG | `sizing.heat_pump.blocking_hours_per_day` |
+| $P_{\text{Heizstab}}$ | 1,0 · $\Phi_{\text{HL,build}}$, elektrisch mit Wirkungsgrad 1 | Entscheidung 16.12.2026 (simuflex D34) | `sizing.heat_pump.backup_heater_ratio` |
+
+**Entscheidung 16.12.2026 – Heizstab.** Neben jeder dimensionierten Wärmepumpe steht ein elektrischer Heizstab mit der Norm-Heizlast als Leistung (`heizstab_leistung_kw`). Die Wärmepumpe allein reicht nicht, sobald die Außentemperatur unter $\theta_e$ fällt oder die Dispatch-Optimierung einen Sollwert über $\theta_{\text{int}}$ hält: In Reichshof am 15.01.2025 (−11,3 °C bei 21 °C) braucht die Zone das (21 + 11,3)/(20 + 10,2) = 1,07-Fache der Heizlast, dazu das Trinkwasser. Der Heizstab ersetzt die frühere Vergrößerung der Wärmepumpe im Orchestrator.
 
 **Eingabe der Hüllflächen**
 

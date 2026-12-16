@@ -124,6 +124,7 @@ def test_run_configuration_reads_the_heat_pump_sizing():
     configuration = load_run_configuration(CONFIG)
 
     assert configuration.settings.sizing.heat_pump.blocking_hours_per_day == 0
+    assert configuration.settings.sizing.heat_pump.backup_heater_ratio == 1
     assert configuration.settings.sizing.thermal_storage == BufferStorageRule(
         litres_per_kw=20, litres_per_kw_and_blocking_hour=35)
 

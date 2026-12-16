@@ -63,13 +63,18 @@ class BuildingSettings:
 @dataclass(frozen=True)
 class HeatPumpSizing:
     """The heat pump covers the design heat load, hot water and the utility's daily blocking hours (VDI 4645,
-    equation 5)."""
+    equation 5); beside it an electric backup heater of ``backup_heater_ratio`` times the design heat load."""
 
     blocking_hours_per_day: float = 0.0
+    # The dispatch holds the comfort floor at any outdoor temperature: below the design temperature, or with the
+    # setpoint above the design's indoor temperature, the heat pump alone falls short (simuflex D34).
+    backup_heater_ratio: float = 1.0
 
     def __post_init__(self) -> None:
         if not 0 <= self.blocking_hours_per_day < 24:
             raise ValueError("blocking_hours_per_day must lie in [0, 24)")
+        if not (np.isfinite(self.backup_heater_ratio) and self.backup_heater_ratio >= 0):
+            raise ValueError("backup_heater_ratio must be finite and not negative")
 
 
 @dataclass(frozen=True)

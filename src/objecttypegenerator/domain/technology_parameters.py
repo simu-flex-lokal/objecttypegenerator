@@ -1,6 +1,6 @@
 """Technical parameters that follow from the size of a technology: the power of a battery, the heat a thermal storage
-holds, its standby loss and efficiency, and the plane of PV modules. Each is NaN where the size is NaN, i.e. where the
-technology is absent."""
+holds, its standby loss and efficiency, the plane of PV modules, and the backup heater beside a heat pump. Each is NaN
+where the size is NaN, i.e. where the technology is absent."""
 
 from dataclasses import dataclass
 
@@ -16,6 +16,12 @@ W_PER_KW = 1000.0
 STANDBY_VOLUME_EXPONENT = 0.4
 MAX_TILT_DEG = 180.0
 FULL_CIRCLE_DEG = 360.0
+
+
+def backup_heater_kw(heat_pump_kw: FloatArray, design_heat_load_kw: FloatArray, ratio: float) -> FloatArray:
+    """The power of the electric backup heater beside a heat pump, kW of heat at one kW of electricity: ``ratio`` times
+    the design heat load where the heat pump is sized; NaN where it is not."""
+    return np.where(np.isfinite(heat_pump_kw), ratio * design_heat_load_kw, np.nan)
 
 
 @dataclass(frozen=True)

@@ -46,6 +46,7 @@ objecttypegenerator:
         balcony_pv_plane: {tilt_deg: 90, azimuth_deg: 180} # vertical at the railing, facing south; placeholder
         heat_pump: # design heat load of the building description plus hot water after VDI 4645 (PLANNING.md, section 5)
             blocking_hours_per_day: 0 # utility blocking times (VDI 4645, equation 5); none under §14a EnWG since 2024
+            backup_heater_ratio: 1 # electric backup heater beside the heat pump, kW per kW of design heat load (simuflex D34)
         thermal_storage: # heating buffer after VDI 4645, 8.8.4, plus hot water storage after VDI 4645, 9.5
             litres_per_kw: 20 # run time, switching, defrosting
             litres_per_kw_and_blocking_hour: 35 # 30-40 l per kW and hour of blocking time

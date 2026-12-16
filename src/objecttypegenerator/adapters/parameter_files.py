@@ -328,6 +328,7 @@ def _heat_pump_sizing(entry: Mapping[str, Any]) -> HeatPumpSizing:
     defaults = HeatPumpSizing()
     return HeatPumpSizing(
         blocking_hours_per_day=float(entry.get("blocking_hours_per_day", defaults.blocking_hours_per_day)),
+        backup_heater_ratio=float(entry.get("backup_heater_ratio", defaults.backup_heater_ratio)),
     )
 
 

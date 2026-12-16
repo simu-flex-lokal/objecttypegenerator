@@ -15,6 +15,7 @@ from objecttypegenerator.domain.roof_pv import faces_upward, place_pv
 from objecttypegenerator.domain.sizing import size_battery, size_heat_pump, size_pv, size_thermal_storage, sized
 from objecttypegenerator.domain.tabula import Element
 from objecttypegenerator.domain.technology_parameters import (
+    backup_heater_kw,
     battery_power_kw,
     thermal_storage_capacity_kwh,
     thermal_storage_standby_loss_kw,
@@ -52,10 +53,15 @@ def size_technologies(
 
 
 def technology_parameters(outcome: MunicipalityOutcome, settings: SizingSettings) -> dict[str, dict[str, FloatArray]]:
-    """Per sized technology that has them, the technical parameters that follow from its size, by parameter; NaN where
-    the technology is absent."""
-    return {name: parameterize(outcome.sizes[name], settings)
-            for name, parameterize in PARAMETERIZERS.items() if name in outcome.sizes}
+    """Per sized technology that has them, the technical parameters that follow from its size, by parameter, and the
+    backup heater of each heat pump, which follows from the design heat load; NaN where the technology is absent."""
+    parameters = {name: parameterize(outcome.sizes[name], settings)
+                  for name, parameterize in PARAMETERIZERS.items() if name in outcome.sizes}
+    if HEAT_PUMP in outcome.sizes:
+        heater_kw = backup_heater_kw(outcome.sizes[HEAT_PUMP], outcome.description.design_heat_load_kw,
+                                     settings.heat_pump.backup_heater_ratio)
+        parameters[HEAT_PUMP] = {"backup_heater_kw": heater_kw}
+    return parameters
 
 
 def roof_pv_potential_kwp(buildings: BuildingInputs, settings: SizingSettings) -> FloatArray:
