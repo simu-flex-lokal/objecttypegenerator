@@ -97,6 +97,17 @@ objecttypegenerator:
             cap_c: 55
             cap_before_year: 2001
         thermal_mass_class: medium # DIN EN ISO 13790 table 12: very light, light, medium, heavy, very heavy
+    # Technologies the KfW does not survey: present with the probability (0-1, one value or one per house type) wherever
+    # at least one of the technologies under requires is present. Assumptions until survey data arrive (AP 2.3).
+    conditional_technologies:
+        thermal_storage: # every heat pump comes with a storage tank (PLANNING.md, section 6)
+            unit: building
+            requires: [heat_pump]
+            probability: 1.0
+        hems: # an energy management system controls the flexible technologies (PLANNING.md, section 9)
+            unit: building
+            requires: [battery, thermal_storage, electric_vehicle]
+            probability: {efh_zfh: 1.0, mfh: 1.0}
     # Hochlauf targets per calibrated technology: total = share of all households (0-1), alpha = structure
     # convergence from the KfW shares (0) towards their mean (1).
     technology_targets: {}

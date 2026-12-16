@@ -103,7 +103,14 @@ p(t \mid s) = \frac{p_t}{p_s},
 
 both from step 5. Because both KfW shares refer to all households of the group, this keeps the unconditional share
 \(p_t\). If the KfW publishes no share for \(t\), \(p(t \mid s)\) is set directly and justified on the technology
-page (thermal storage: 1). \(t\) is drawn after \(s\).
+page and in the [run configuration](../getting-started/configuration.md#technologies-without-kfw-shares) (thermal
+storage: 1; HEMS: per house type). \(t\) is drawn after \(s\).
+
+A technology with a directly set probability may require one of several technologies \(s_1, \dots, s_k\) (HEMS: a
+battery, a thermal storage or an electric vehicle). It is drawn where at least one of them is present; its
+unconditional share is \(p(t \mid s) \cdot \big(1 - \prod_i (1 - p_{s_i})\big)\), which treats the \(s_i\) as
+independent, so they must not depend on each other. A building technology may require a household technology: the
+building has it where one of its households has it.
 
 ### E2 – Extra characteristic
 
@@ -147,6 +154,7 @@ Shares of households in percent, [KfW 2025b, Tab. 4](../references.md#kfw-2025-t
 | [Thermal storage](../technologies/thermal-storage.md) | – | – | – | – | – | – | – | – | – | E1: heat pump, \(p = 1\) |
 | [Electric vehicle](../technologies/electric-vehicle.md) | 9 | 18 | 4 | 8 | 5 | 13 | 11 | 9 | 7 | per household |
 | [Balcony PV](../technologies/balcony-pv.md)¹ | 4 | 6 | 2 | 5 | 2 | 5 | 5 | 4 | 3 | E3: PV, per household |
+| [HEMS](../technologies/hems.md) | – | – | – | – | – | – | – | – | – | E1: battery, thermal storage or electric vehicle, \(p\) per house type, 1 in both for now |
 
 ¹ Not in the table volume; [KfW 2025a, Fig. 4.1 and 4.2](../references.md#kfw-2025-report).
 
@@ -170,7 +178,9 @@ battery:
 ```
 
 A new survey wave is added as a new file and selected with `run.technologies` in the
-[configuration](../getting-started/configuration.md#run-and-reference-data).
+[configuration](../getting-started/configuration.md#run-and-reference-data). The file holds the KfW data only;
+thermal storage and HEMS, which the KfW does not survey, are assumptions of the run configuration
+(`conditional_technologies`).
 
 ## Limitations
 

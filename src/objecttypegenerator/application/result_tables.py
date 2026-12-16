@@ -18,6 +18,7 @@ PRESENCE_COLUMNS = {
     "thermal_storage": "waermespeicher_vorhanden",
     "electric_vehicle": "eauto_vorhanden",
     "balcony_pv": "balkonkraftwerk_vorhanden",
+    "hems": "hems_vorhanden",
 }
 SIZE_COLUMNS = {
     "pv": "pv_leistung_kwp",

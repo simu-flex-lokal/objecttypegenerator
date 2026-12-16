@@ -70,6 +70,22 @@ def test_balcony_pv_only_without_rooftop_pv(result):
     assert not (merged["balkonkraftwerk_vorhanden"] & merged["pv_vorhanden"]).any()
 
 
+def test_hems_exactly_in_buildings_with_a_battery_thermal_storage_or_electric_vehicle(result):
+    buildings = result.buildings.set_index("building_objectid")
+    has_electric_vehicle = result.households.groupby("building_objectid")["eauto_vorhanden"].any()
+    flexible = (buildings["batterie_vorhanden"] | buildings["waermespeicher_vorhanden"]
+                | has_electric_vehicle.reindex(buildings.index, fill_value=False))
+
+    assert flexible.any() and (~flexible).any() and (flexible & buildings["haustyp"].eq("MFH")).any()
+    pd.testing.assert_series_equal(buildings["hems_vorhanden"], flexible, check_names=False)
+
+
+def test_object_type_names_hems(result):
+    merged = result.households.merge(result.buildings[["building_objectid", "hems_vorhanden"]], on="building_objectid")
+
+    assert merged["objekttyp"].str.contains(r"(?:^|\+)HEMS$").eq(merged["hems_vorhanden"]).all()
+
+
 def test_sizes_exist_exactly_where_the_technology_is_present(result):
     present = result.buildings["pv_vorhanden"]
 

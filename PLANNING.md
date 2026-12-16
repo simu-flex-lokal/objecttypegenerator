@@ -11,6 +11,7 @@
 | 6   | Wärmespeicher verteilen und dimensionieren?    | implementiert (VDI 4645)                   |
 | 7   | E-Autos verteilen?                             | Zwischenlösung (Methodik T) implementiert  |
 | 8   | Balkonkraftwerke verteilen und dimensionieren? | Zwischenlösung (Methodik T, E3) implementiert |
+| 9   | HEMS verteilen?                                | Annahme (E1 je Haustyp) implementiert      |
 
 Die Implementierung liegt in `src/objecttypegenerator/` (Nutzung siehe README). Abschnitte mit **Umsetzung** halten fest, wie offene Punkte im Code entschieden wurden.
 
@@ -171,6 +172,7 @@ Beispiel: Ein Balkonkraftwerk wird nur für Haushalte ohne Aufdach-PV gezählt. 
 | Wärmespeicher (6)            | –     | –                | –             | –            | –         | E1: WP, $p(t \mid s) = 1$ | `waermespeicher_vorhanden` |
 | E-Auto (7)                   | 9 %   | 18 %             | 4 %           | 8 %          | 5 %       | – (je Haushalt)           | `eauto_vorhanden`          |
 | Balkonkraftwerk (8)          | 4 %   | 6 %              | 2 %           | 5 %          | 2 %       | E3: PV (je Haushalt)      | `balkonkraftwerk_vorhanden` |
+| HEMS (9)                     | –     | –                | –             | –            | –         | E1: BAT, WS oder EV, $p(t \mid s)$ je Haustyp | `hems_vorhanden` |
 
 **Tabelle T.2 – Parameter je Technologie, Rand Gemeindetyp** (KfW 2025, Tab. 4)
 
@@ -183,7 +185,7 @@ Beispiel: Ein Balkonkraftwerk wird nur für Haushalte ohne Aufdach-PV gezählt. 
 | E-Auto (7)                   | 13 %         | 11 %       | 9 %         | 7 %       |
 | Balkonkraftwerk (8)          | 5 %          | 5 %        | 4 %         | 3 %       |
 
-Wärmespeicher und Balkonkraftwerke sind in Tab. 4 nicht enthalten; für den Wärmespeicher wird $p(t \mid s) = 1$ gesetzt (Abschnitt 6). Für Balkonkraftwerke gibt es im KfW-Bericht 2025 Werte nach Gemeindetyp (Grafik 4.2) und nach Wohnsituation (Grafik 4.1). E-Autos sind in Tab. 4 enthalten, aber inklusive Vollhybrid und je Haushalt statt je Gebäude. Balkonkraftwerk: Grafik 4.1 (Eigenheimbesitzer 6 %, Wohnungseigentümer 5 %, Mieter 2 % → beide Miet-Gruppen; Alle 4 %) und Grafik 4.2 (nach Siedlungsdichte, in den vier Gemeindetypen). Alle Werte stehen in `src/objecttypegenerator/data/kfw/kfw_2025.yaml`; für 2026 wird nur diese Datei ersetzt.
+Wärmespeicher und Balkonkraftwerke sind in Tab. 4 nicht enthalten; für den Wärmespeicher wird $p(t \mid s) = 1$ gesetzt (Abschnitt 6), für HEMS je Haustyp (Abschnitt 9); beide Annahmen stehen in der Konfiguration (`conditional_technologies`), nicht in der KfW-Datei. Für Balkonkraftwerke gibt es im KfW-Bericht 2025 Werte nach Gemeindetyp (Grafik 4.2) und nach Wohnsituation (Grafik 4.1). E-Autos sind in Tab. 4 enthalten, aber inklusive Vollhybrid und je Haushalt statt je Gebäude. Balkonkraftwerk: Grafik 4.1 (Eigenheimbesitzer 6 %, Wohnungseigentümer 5 %, Mieter 2 % → beide Miet-Gruppen; Alle 4 %) und Grafik 4.2 (nach Siedlungsdichte, in den vier Gemeindetypen). Alle Werte stehen in `src/objecttypegenerator/data/kfw/kfw_2025.yaml`; für 2026 wird nur diese Datei ersetzt.
 
 ---
 
@@ -417,3 +419,17 @@ Generische Methodik nach Abschnitt T, Zeile „Balkonkraftwerk“, mit der neuen
 **Dimensionierung (Platzhalter)**
 
 Leistung aus der empirischen MaStR-Verteilung (D3, `derive_mastr_distributions`). Ohne MaStR-Datei gilt fest 0,8 kWp (`sizing.balcony_pv_kwp`).
+
+---
+
+## 9 – HEMS verteilen
+
+**Ziel:** Für jedes Gebäude soll bestimmt werden, ob ein Energiemanagementsystem (HEMS, Steuerbox) seine flexiblen Technologien steuert (`hems_vorhanden`).
+
+**Datenquellen:** keine. Das KfW-Energiewendebarometer erfasst kein HEMS; die Werte sind Annahmen, bis Daten der Nutzer-Befragung (AP 2.3) vorliegen.
+
+**Verteilung (Annahme)**
+
+Erweiterung E1 mit direkt gesetzter Wahrscheinlichkeit je Haustyp und mehreren Voraussetzungen, von denen mindestens eine vorliegen muss: Batteriespeicher, Wärmespeicher oder E-Auto eines Haushalts des Gebäudes. $p(\text{HEMS} \mid s) = 1$ in EFH/ZFH und MFH, vorerst; je Haustyp einstellbar. Ein Gebäude ohne eine dieser Technologien hat kein HEMS.
+
+*Umsetzung:* `FixedConditionalTechnology` mit mehreren Voraussetzungen und einer Wahrscheinlichkeit je Kategorie (`domain/technologies.py`), eingestellt in der Konfiguration unter `conditional_technologies` (Vorgabe `ASSUMED_CONDITIONAL_TECHNOLOGIES` in `application/settings.py`); ein E-Auto zählt für das Gebäude, wenn einer seiner Haushalte eines hat (`Draw.for_buildings`). Die unbedingte Wahrscheinlichkeit $p(t \mid s) \cdot \big(1 - \prod_i (1 - p_{s_i})\big)$ setzt unabhängige Voraussetzungen voraus; Voraussetzungen, die voneinander abhängen, werden abgelehnt.

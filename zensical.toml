@@ -39,6 +39,7 @@ nav = [
     "technologies/thermal-storage.md",
     "technologies/electric-vehicle.md",
     "technologies/balcony-pv.md",
+    "technologies/hems.md",
   ] },
   { "Data sources" = "data-sources.md" },
   { "References" = "references.md" },

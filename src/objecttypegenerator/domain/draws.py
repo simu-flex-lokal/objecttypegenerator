@@ -66,6 +66,16 @@ class Draw:
             return self
         return Draw(self.present[building_index], self.probability[building_index], UnitLevel.HOUSEHOLD)
 
+    def for_buildings(self, building_index: IntArray, buildings: int) -> "Draw":
+        """A household draw seen from the buildings: present where one of the building's households has it, with the
+        probability that at least one has it (the households drawn independently)."""
+        if self.level is UnitLevel.BUILDING:
+            return self
+        present = np.bincount(building_index, weights=self.present, minlength=buildings) > 0
+        none_has_it = np.ones(buildings)
+        np.multiply.at(none_has_it, building_index, 1 - self.probability)
+        return Draw(present, 1 - none_has_it, UnitLevel.BUILDING)
+
 
 def one_hot(categories: IntArray, size: int) -> FloatArray:
     return np.eye(size)[categories]
@@ -93,7 +103,7 @@ def distribute_technologies(
     """
     draws: dict[str, Draw] = {}
     for spec in specs:
-        parents = {name: _at_level(draws[name], spec.unit, units.building_index) for name in parent_of(spec)}
+        parents = {name: _at_level(draws[name], spec.unit, units) for name in parent_of(spec)}
         probability = technology_probability(spec, units.at(spec.unit), rates=rates, parents=parents)
         draws[spec.name] = draw_technology(spec, probability, parents, rng=rng_for(spec.name),
                                            count=(counts or {}).get(spec.name),
@@ -113,10 +123,13 @@ def technology_probability(
         case CalibratedTechnology():
             return unit_probability(rates[spec.name], units)
         case FixedConditionalTechnology():
-            return parents[spec.prerequisite].probability * spec.probability
+            return _any_probability(parents, spec.prerequisites) * unit_probability(spec.probability, units)
 
 
 def unit_probability(rates: AxisTensor, units: UnitAttributes) -> FloatArray:
+    """The rate of every unit: the rates contracted with the unit's category probabilities."""
+    if not rates.axes:
+        return np.full(len(units), float(rates.values))
     letters = ascii_lowercase[: len(rates.axes)]
     subscripts = f"{letters}," + ",".join(f"n{letter}" for letter in letters) + "->n"
     return np.einsum(subscripts, rates.values, *(units.shares[axis] for axis in rates.axes))
@@ -161,8 +174,9 @@ def _conditional_on_parent(
     spec: TechnologySpec, probability: FloatArray, parents: Mapping[str, Draw]
 ) -> tuple[BoolArray, FloatArray]:
     match spec:
-        case FixedConditionalTechnology(prerequisite=prerequisite, probability=fixed):
-            return parents[prerequisite].present, np.full(len(probability), fixed)
+        case FixedConditionalTechnology(prerequisites=prerequisites):
+            present = np.logical_or.reduce([parents[name].present for name in prerequisites])
+            return present, _ratio(probability, _any_probability(parents, prerequisites))
         case CalibratedTechnology(dependency=Requires(prerequisite=prerequisite)):
             parent = parents[prerequisite]
             return parent.present, _ratio(probability, parent.probability)
@@ -186,6 +200,14 @@ def _ratio(numerator: FloatArray, denominator: FloatArray) -> FloatArray:
         return np.where(numerator > 0, numerator / denominator, 0.0)
 
 
-def _at_level(draw: Draw, level: UnitLevel, building_index: IntArray) -> Draw:
-    """A parent seen from the child's unit level (building parents of household children are repeated)."""
-    return draw.for_households(building_index) if level is UnitLevel.HOUSEHOLD else draw
+def _any_probability(parents: Mapping[str, Draw], names: Sequence[str]) -> FloatArray:
+    """Probability that at least one of the named parents is present, the parents drawn independently."""
+    return 1 - np.prod([1 - parents[name].probability for name in names], axis=0)
+
+
+def _at_level(draw: Draw, level: UnitLevel, units: Units) -> Draw:
+    """A parent seen from the child's unit level: building parents repeated for each household, household parents
+    per building."""
+    if level is UnitLevel.HOUSEHOLD:
+        return draw.for_households(units.building_index)
+    return draw.for_buildings(units.building_index, len(units.buildings))

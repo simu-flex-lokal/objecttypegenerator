@@ -12,7 +12,8 @@ pump in one volume.
 
 The KfW-Energiewendebarometer has no data on thermal storage. Every building with a [heat pump](heat-pump.md) is
 assumed to have one: extension [E1](../methodology/technology-distribution.md#e1-prerequisite) with the conditional
-probability set to 1.
+probability set to 1 in the run configuration
+([`conditional_technologies`](../getting-started/configuration.md#technologies-without-kfw-shares)).
 
 ## Sizing
 

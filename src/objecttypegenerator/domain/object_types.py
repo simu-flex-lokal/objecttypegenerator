@@ -13,6 +13,7 @@ OBJECT_TYPE_CODES = {
     "thermal_storage": "WS",
     "electric_vehicle": "EV",
     "balcony_pv": "BKW",
+    "hems": "HEMS",
 }
 NO_TECHNOLOGY = "keine"
 

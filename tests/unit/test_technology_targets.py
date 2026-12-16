@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from objecttypegenerator.adapters.parameter_files import load_technologies, package_file
+from objecttypegenerator.application.settings import RunSettings
 from objecttypegenerator.domain.errors import ParameterError
 from objecttypegenerator.domain.technologies import CalibratedTechnology, TechnologyTarget, with_targets
 
@@ -42,10 +43,11 @@ def test_targets_apply_to_their_technology_only():
 
 
 def test_targets_of_unknown_or_uncalibrated_technologies_are_listed():
-    uncalibrated = next(spec.name for spec in TECHNOLOGIES if not isinstance(spec, CalibratedTechnology))
+    technologies = (*TECHNOLOGIES, *RunSettings().conditional_technologies)
+    uncalibrated = next(spec.name for spec in technologies if not isinstance(spec, CalibratedTechnology))
 
     with pytest.raises(ParameterError, match=f"{uncalibrated}.*solar_heat|solar_heat.*{uncalibrated}"):
-        with_targets(TECHNOLOGIES, {uncalibrated: TechnologyTarget(), "solar_heat": TechnologyTarget()})
+        with_targets(technologies, {uncalibrated: TechnologyTarget(), "solar_heat": TechnologyTarget()})
 
 
 @pytest.mark.parametrize("alpha", [-0.1, 1.1])

@@ -65,7 +65,8 @@ def prepare_reference_data(inputs: ReferenceInputs, *, settings: RunSettings) ->
     owner_quotes = resolve_owner_quotes(census.ownership, census.building_forms)
     municipality_types = classify_municipalities(census.household_sizes)
     weights = _national_weights(census, owner_quotes, municipality_types, shares=inputs.construction_period_shares)
-    ordered = distribution_order(with_targets(inputs.technologies, settings.technology_targets))
+    technologies = (*inputs.technologies, *settings.conditional_technologies)
+    ordered = distribution_order(with_targets(technologies, settings.technology_targets))
     return ReferenceData(
         size_shares=resolve_size_shares(census.household_sizes,
                                         min_households=settings.households.min_households_for_municipality),

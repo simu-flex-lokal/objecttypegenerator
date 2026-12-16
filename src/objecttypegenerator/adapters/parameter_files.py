@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from importlib import resources
 from itertools import product
 from pathlib import Path
-from typing import Any, Callable, Mapping, TypeVar
+from typing import Any, Callable, Mapping, Sequence, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -43,6 +43,7 @@ from objecttypegenerator.domain.technologies import (
     UnitLevel,
 )
 from objecttypegenerator.domain.technology_parameters import PvPlane, ThermalStorageParameters
+from objecttypegenerator.domain.tensors import AxisTensor
 
 PACKAGE_PREFIX = "package:"
 PERCENT = 100.0
@@ -182,8 +183,6 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 def _technology(name: str, entry: Mapping[str, Any]) -> TechnologySpec:
     unit = UnitLevel(entry["unit"])
-    if "conditional_probability" in entry:
-        return FixedConditionalTechnology(name, unit, entry["requires"], entry["conditional_probability"] / PERCENT)
     margins = tuple(_margin(margin) for margin in entry["margins"])
     return CalibratedTechnology(name, unit, entry["all"] / PERCENT, margins, _dependency(entry))
 
@@ -254,6 +253,8 @@ def _run_settings(section: Mapping[str, Any]) -> RunSettings:
                               default=defaults.calibration),
         sizing=_optional(section, "sizing", _sizing_settings, default=defaults.sizing),
         building=_optional(section, "building_description", _building_settings, default=defaults.building),
+        conditional_technologies=_optional(section, "conditional_technologies", _conditional_technologies,
+                                           default=defaults.conditional_technologies),
         technology_targets=_optional(section, "technology_targets", _technology_targets,
                                      default=defaults.technology_targets),
         technology_counts=_optional(section, "technology_counts", _technology_counts,
@@ -285,6 +286,25 @@ def _supply_temperature_rule(entry: Mapping[str, Any]) -> SupplyTemperatureRule:
     if "reduction_after_years" in values:
         values["reduction_after_years"] = tuple(int(year) for year in values["reduction_after_years"])
     return SupplyTemperatureRule(**values)
+
+
+def _conditional_technologies(entry: Mapping[str, Any]) -> tuple[FixedConditionalTechnology, ...]:
+    return tuple(FixedConditionalTechnology(name, UnitLevel(spec["unit"]), _prerequisites(spec["requires"]),
+                                            _probability(spec["probability"]))
+                 for name, spec in entry.items())
+
+
+def _prerequisites(value: str | Sequence[str]) -> tuple[str, ...]:
+    """One prerequisite, or a list of which at least one must be present."""
+    return (value,) if isinstance(value, str) else tuple(value)
+
+
+def _probability(value: float | Mapping[str, Any]) -> AxisTensor:
+    """One probability (0–1) for every unit, or one per house type."""
+    if isinstance(value, Mapping):
+        by_house_type = _by_house_type(value, float)
+        return AxisTensor((Axis.HOUSE_TYPE,), np.array([by_house_type[house_type] for house_type in HouseType]))
+    return AxisTensor.constant(float(value))
 
 
 def _technology_targets(entry: Mapping[str, Any]) -> dict[str, TechnologyTarget]:

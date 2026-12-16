@@ -61,6 +61,7 @@ Sizes are empty where a technology is absent. Column names are German, as in the
 | `waermepumpe_vorhanden`, `waermepumpe_leistung_kw` | heat pump as main heating and its heating power in kW |
 | `waermespeicher_vorhanden`, `waermespeicher_volumen_l` | thermal storage and its volume in litres |
 | `waermespeicher_kapazitaet_kwh`, `waermespeicher_bereitschaftsverlust_kw`, `waermespeicher_wirkungsgrad` | the heat it holds in kWh, its standby loss in kW and its efficiency per direction |
+| `hems_vorhanden` | an energy management system controls the flexible technologies of the building |
 
 ### Households
 

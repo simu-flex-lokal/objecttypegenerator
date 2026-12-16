@@ -135,6 +135,32 @@ are explained on the pages of [PV](../technologies/pv.md#sizing), [battery](../t
 | `supply_temperature` | rule of the heating supply temperature ([Building description](../methodology/building-description.md#supply-temperature)) |
 | `thermal_mass_class` | `very light`, `light`, `medium`, `heavy` or `very heavy` (DIN EN ISO 13790, table 12) |
 
+## Technologies without KfW shares
+
+```yaml
+    conditional_technologies:
+        thermal_storage:
+            unit: building
+            requires: [heat_pump]
+            probability: 1.0
+        hems:
+            unit: building
+            requires: [battery, thermal_storage, electric_vehicle]
+            probability: {efh_zfh: 1.0, mfh: 1.0}
+```
+
+The KfW does not survey thermal storage and energy management systems; their probabilities are assumptions until
+survey data arrive. A technology listed here is present with `probability` wherever at least one of the technologies
+under `requires` is present ([E1](../methodology/technology-distribution.md#e1-prerequisite)).
+
+| Key | Meaning |
+| --- | --- |
+| `unit` | `building` or `household` |
+| `requires` | the prerequisites; at least one must be present. A building technology may require household technologies: the building has one where one of its households has it |
+| `probability` | the conditional probability (0–1), one value or one per house type (`efh_zfh`, `mfh`) |
+
+Without the section, the values above apply. A section given replaces them as a whole.
+
 ## Technology targets and counts
 
 ```yaml

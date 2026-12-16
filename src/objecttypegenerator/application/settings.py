@@ -6,7 +6,7 @@ from typing import Mapping
 import numpy as np
 
 from objecttypegenerator.domain.calibration import CalibrationSettings
-from objecttypegenerator.domain.categories import ConstructionPeriod, HouseType
+from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType
 from objecttypegenerator.domain.construction_years import YearBounds
 from objecttypegenerator.domain.errors import ParameterError
 from objecttypegenerator.domain.heat_load import Ventilation
@@ -19,8 +19,9 @@ from objecttypegenerator.domain.sizing import (
     Uniform,
 )
 from objecttypegenerator.domain.supply_temperature import SupplyTemperatureRule
-from objecttypegenerator.domain.technologies import TechnologyTarget
+from objecttypegenerator.domain.technologies import FixedConditionalTechnology, TechnologyTarget, UnitLevel
 from objecttypegenerator.domain.technology_parameters import PvPlane, ThermalStorageParameters
+from objecttypegenerator.domain.tensors import AxisTensor
 
 THERMAL_MASS_CLASSES = ("very light", "light", "medium", "heavy", "very heavy")  # DIN EN ISO 13790, table 12
 
@@ -32,6 +33,16 @@ ASSUMED_REFURBISHMENT_SHARES = {
     ConstructionPeriod.Y1995_2001: ((0.97, 0.03, 0.00), (0.95, 0.05, 0.00), (1.00, 0.00, 0.00), (0.85, 0.15, 0.00)),
     ConstructionPeriod.FROM_2002: ((1.00, 0.00, 0.00), (1.00, 0.00, 0.00), (1.00, 0.00, 0.00), (1.00, 0.00, 0.00)),
 }
+
+
+# Technologies the KfW does not survey (PLANNING.md, sections 6 and 9). Assumptions until survey data arrive (AP 2.3):
+# every heat pump comes with a thermal storage; every building with a battery, a thermal storage or an electric vehicle
+# has an energy management system (HEMS), set per house type.
+ASSUMED_CONDITIONAL_TECHNOLOGIES = (
+    FixedConditionalTechnology("thermal_storage", UnitLevel.BUILDING, ("heat_pump",), AxisTensor.constant(1.0)),
+    FixedConditionalTechnology("hems", UnitLevel.BUILDING, ("battery", "thermal_storage", "electric_vehicle"),
+                               AxisTensor((Axis.HOUSE_TYPE,), np.array([1.0, 1.0]))),
+)
 
 
 @dataclass(frozen=True)
@@ -107,7 +118,8 @@ class SizingSettings:
 
 @dataclass(frozen=True)
 class RunSettings:
-    """Settings of a generation run; ``technology_targets`` set Hochlauf targets per calibrated technology,
+    """Settings of a generation run; ``conditional_technologies`` are the technologies without KfW shares, present with
+    a set probability given their prerequisites, ``technology_targets`` set Hochlauf targets per calibrated technology,
     ``technology_counts`` the units placed per Gemeinde and technology."""
 
     seed: int = 42
@@ -116,5 +128,6 @@ class RunSettings:
     calibration: CalibrationSettings = field(default_factory=CalibrationSettings)
     sizing: SizingSettings = field(default_factory=SizingSettings)
     building: BuildingSettings = field(default_factory=BuildingSettings)
+    conditional_technologies: tuple[FixedConditionalTechnology, ...] = ASSUMED_CONDITIONAL_TECHNOLOGIES
     technology_targets: Mapping[str, TechnologyTarget] = field(default_factory=dict)
     technology_counts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)  # Gemeinde → technology → units

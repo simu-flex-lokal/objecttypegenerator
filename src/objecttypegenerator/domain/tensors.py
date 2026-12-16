@@ -23,6 +23,11 @@ class AxisTensor:
         if self.values.shape != expected_shape:
             raise ValueError(f"Shape {self.values.shape} does not match axes {self.axes} {expected_shape}")
 
+    @classmethod
+    def constant(cls, value: float) -> "AxisTensor":
+        """One value for every category: a tensor without axes."""
+        return cls((), np.array(float(value)))
+
     def summed_to(self, axes: Sequence[Axis]) -> "AxisTensor":
         """Sums over every axis not in ``axes``."""
         kept = canonical_axes(axes)

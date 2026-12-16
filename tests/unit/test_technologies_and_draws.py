@@ -10,6 +10,7 @@ from objecttypegenerator.domain.draws import (
     distribute_technologies,
     draw_technology,
     one_hot,
+    technology_probability,
     unit_probability,
 )
 from objecttypegenerator.domain.errors import CalibrationError, ParameterError
@@ -31,6 +32,8 @@ GROUP_MARGIN = Margin(GROUP_AXES, np.array([[0.34, 0.09], [0.09, 0.06]]))
 PV_RATES = AxisTensor(GROUP_AXES, np.array([[0.34, 0.09], [0.09, 0.06]]))
 BATTERY_RATES = AxisTensor(GROUP_AXES, np.array([[0.22, 0.02], [0.05, 0.02]]))
 BKW_RATES = AxisTensor(GROUP_AXES, np.array([[0.06, 0.02], [0.05, 0.02]]))
+ALWAYS = AxisTensor.constant(1.0)
+EFH_ZFH_ONLY = AxisTensor((Axis.HOUSE_TYPE,), np.array([1.0, 0.0]))
 
 
 def calibrated(name: str, unit: UnitLevel = BUILDING, dependency=None) -> CalibratedTechnology:
@@ -186,8 +189,13 @@ def test_excluded_units_do_not_lower_the_calibrated_share():
     assert draws["pv"].present.mean() == pytest.approx(0.075, abs=4 * np.sqrt(0.075 / n))
 
 
+def fixed(name: str, prerequisites: tuple[str, ...], probability: AxisTensor = ALWAYS,
+          unit: UnitLevel = BUILDING) -> FixedConditionalTechnology:
+    return FixedConditionalTechnology(name, unit, prerequisites, probability)
+
+
 def test_fixed_conditional_technology_follows_its_prerequisite():
-    specs = [calibrated("heat_pump"), FixedConditionalTechnology("thermal_storage", BUILDING, "heat_pump", 1.0)]
+    specs = [calibrated("heat_pump"), fixed("thermal_storage", ("heat_pump",))]
 
     draws = distribute_technologies(specs, {"heat_pump": PV_RATES}, units_with_two_households_each(5_000),
                                     rng_for=rng_for)
@@ -227,3 +235,90 @@ def test_building_draw_is_repeated_for_its_households():
     draw = Draw(np.array([True, False]), np.array([0.3, 0.1]), BUILDING)
 
     assert draw.for_households(np.array([0, 0, 1])).present.tolist() == [True, True, False]
+
+
+def mixed_buildings(house_types: list[HouseType], households: list[int]) -> Units:
+    """Buildings of the given house types, owner-occupied, each with its number of households."""
+    n = len(house_types)
+    buildings = UnitAttributes({
+        Axis.HOUSE_TYPE: one_hot(np.array(house_types), 2),
+        Axis.TENURE: np.tile([1.0, 0.0], (n, 1)),
+        Axis.MUNICIPALITY_TYPE: one_hot(np.full(n, MunicipalityType.RURAL), 4),
+    })
+    building_index = np.repeat(np.arange(n), households)
+    return Units(buildings, UnitAttributes({axis: shares[building_index] for axis, shares in buildings.shares.items()}),
+                 building_index)
+
+
+def hems_draw(units: Units, present: dict[str, list[bool]], probability: dict[str, float]) -> Draw:
+    """HEMS given battery, thermal storage and electric vehicle with the given outcomes and probabilities."""
+    levels = {"battery": BUILDING, "thermal_storage": BUILDING, "electric_vehicle": HOUSEHOLD}
+    parents = {name: Draw(np.array(present[name]), np.full(len(present[name]), probability[name]), level)
+               for name, level in levels.items()}
+    spec = fixed("hems", tuple(levels), EFH_ZFH_ONLY)
+    building_parents = {name: draw.for_buildings(units.building_index, len(units.buildings))
+                        for name, draw in parents.items()}
+    p = technology_probability(spec, units.buildings, rates={}, parents=building_parents)
+    return draw_technology(spec, p, building_parents, rng=np.random.default_rng(1))
+
+
+def test_hems_comes_with_any_flexible_technology_in_single_and_two_family_houses_only():
+    """Buildings: battery only, thermal storage only, EV in the second of two households, nothing; then an MFH with
+    everything."""
+    efh, mfh = HouseType.EFH_ZFH, HouseType.MFH
+    units = mixed_buildings([efh, efh, efh, efh, mfh], [1, 1, 2, 1, 1])
+
+    draw = hems_draw(units, {"battery": [True, False, False, False, True],
+                             "thermal_storage": [False, True, False, False, True],
+                             "electric_vehicle": [False, False, False, True, False, True]},
+                     {"battery": 0.2, "thermal_storage": 0.1, "electric_vehicle": 0.1})
+
+    assert draw.present.tolist() == [True, True, True, False, False]
+
+
+def test_a_technology_of_several_prerequisites_has_the_probability_that_one_of_them_is_present():
+    """p = 1 − (1 − 0.2)(1 − 0.1)(1 − 0.1)² for a single-family house with two households, 0 for an MFH."""
+    units = mixed_buildings([HouseType.EFH_ZFH, HouseType.MFH], [2, 1])
+
+    draw = hems_draw(units, {"battery": [False, False], "thermal_storage": [False, False],
+                             "electric_vehicle": [False, False, False]},
+                     {"battery": 0.2, "thermal_storage": 0.1, "electric_vehicle": 0.1})
+
+    np.testing.assert_allclose(draw.probability, [1 - 0.8 * 0.9 * 0.9**2, 0.0])
+
+
+def test_household_draw_seen_from_its_building_is_present_where_one_household_has_it():
+    draw = Draw(np.array([False, True, False, False]), np.array([0.5, 0.5, 0.2, 0.0]), HOUSEHOLD)
+
+    building = draw.for_buildings(np.array([0, 0, 1, 2]), 3)
+
+    assert building.present.tolist() == [True, False, False]
+    np.testing.assert_allclose(building.probability, [0.75, 0.2, 0.0])
+
+
+def test_a_fixed_conditional_building_technology_may_require_household_technologies():
+    specs = [calibrated("ev", HOUSEHOLD), fixed("hems", ("ev",))]
+
+    assert [spec.name for spec in distribution_order(specs)] == ["ev", "hems"]
+
+
+def test_prerequisites_that_depend_on_each_other_are_rejected():
+    specs = [calibrated("pv"), calibrated("battery", dependency=Requires("pv")), fixed("hems", ("pv", "battery"))]
+
+    with pytest.raises(ParameterError, match="depend on each other"):
+        distribution_order(specs)
+
+
+def test_a_technology_given_twice_is_rejected():
+    with pytest.raises(ParameterError, match="more than once"):
+        distribution_order([calibrated("pv"), fixed("pv", ("ev",)), calibrated("ev", HOUSEHOLD)])
+
+
+def test_a_fixed_conditional_technology_needs_a_prerequisite():
+    with pytest.raises(ParameterError, match="prerequisite"):
+        fixed("hems", ())
+
+
+def test_a_conditional_probability_above_one_is_rejected():
+    with pytest.raises(ParameterError, match=r"\[0, 1\]"):
+        fixed("hems", ("ev",), AxisTensor.constant(1.5))

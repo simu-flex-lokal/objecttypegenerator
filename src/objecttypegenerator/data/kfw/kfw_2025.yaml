@@ -8,7 +8,8 @@
 #   margins:  published shares by one grouping each; axes: house_type, tenure, municipality_type,
 #             construction_period
 #   requires / excluded_by: extension E1 (Voraussetzung) / E3 (Ausschluss)
-#   conditional_probability: E1 without a KfW value, p(t | prerequisite) set directly
+# Technologies the KfW does not survey (thermal storage, HEMS) are assumptions of the run configuration
+# (conditional_technologies).
 source:
   name: KfW-Energiewendebarometer 2025
   survey_end: 2025-03-31
@@ -50,12 +51,6 @@ technologies:
       - axes: [construction_period]
         source: Bericht 2025, Grafik 5.5 (Extension E2)
         values: {until_1978: 3, y1979_1994: 3, y1995_2001: 5, from_2002: 33}
-
-  thermal_storage:
-    unit: building
-    requires: heat_pump
-    # Not covered by KfW; every heat pump is assumed to come with a storage tank (PLANNING.md, section 6).
-    conditional_probability: 100
 
   electric_vehicle:
     unit: household

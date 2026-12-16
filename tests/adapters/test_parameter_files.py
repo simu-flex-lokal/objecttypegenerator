@@ -16,7 +16,7 @@ from objecttypegenerator.adapters.parameter_files import (
     package_file,
     resolve_path,
 )
-from objecttypegenerator.application.settings import BuildingSettings
+from objecttypegenerator.application.settings import BuildingSettings, RunSettings
 from objecttypegenerator.domain.categories import Axis, ConstructionPeriod, HouseType, MunicipalityType, Tenure
 from objecttypegenerator.domain.heat_load import Ventilation
 from objecttypegenerator.domain.sizing import BufferStorageRule, Uniform
@@ -40,8 +40,8 @@ def technologies():
     return {spec.name: spec for spec in load_technologies(KFW_2025)}
 
 
-def test_all_six_technologies_are_defined(technologies):
-    assert set(technologies) == {"pv", "battery", "heat_pump", "thermal_storage", "electric_vehicle", "balcony_pv"}
+def test_the_kfw_file_holds_the_five_surveyed_technologies(technologies):
+    assert set(technologies) == {"pv", "battery", "heat_pump", "electric_vehicle", "balcony_pv"}
 
 
 def test_pv_house_type_margin_matches_planning_table_t1(technologies):
@@ -71,9 +71,47 @@ def test_balcony_pv_is_drawn_per_household_and_excluded_by_pv(technologies):
         UnitLevel.HOUSEHOLD, ExcludedBy("pv"))
 
 
-def test_thermal_storage_always_comes_with_a_heat_pump(technologies):
-    assert technologies["thermal_storage"] == FixedConditionalTechnology(
-        "thermal_storage", UnitLevel.BUILDING, "heat_pump", 1.0)
+def conditional_technologies(settings: RunSettings) -> dict[str, FixedConditionalTechnology]:
+    return {spec.name: spec for spec in settings.conditional_technologies}
+
+
+def test_the_run_configuration_gives_every_heat_pump_a_thermal_storage():
+    spec = conditional_technologies(load_run_configuration(CONFIG).settings)["thermal_storage"]
+
+    assert (spec.unit, spec.prerequisites) == (UnitLevel.BUILDING, ("heat_pump",))
+    assert (spec.probability.axes, float(spec.probability.values)) == ((), 1.0)
+
+
+def test_the_run_configuration_gives_hems_to_every_house_type_with_a_flexible_technology():
+    spec = conditional_technologies(load_run_configuration(CONFIG).settings)["hems"]
+
+    assert (spec.unit, spec.prerequisites) == (UnitLevel.BUILDING, ("battery", "thermal_storage", "electric_vehicle"))
+    assert spec.probability.axes == (Axis.HOUSE_TYPE,)
+    assert spec.probability.values[HouseType.EFH_ZFH] == 1.0 and spec.probability.values[HouseType.MFH] == 1.0
+
+
+def test_the_conditional_technologies_of_the_run_configuration_are_the_defaults():
+    configured = conditional_technologies(load_run_configuration(CONFIG).settings)
+    defaults = conditional_technologies(RunSettings())
+
+    assert configured.keys() == defaults.keys()
+    for name, spec in configured.items():
+        assert (spec.unit, spec.prerequisites, spec.axes) == (defaults[name].unit, defaults[name].prerequisites,
+                                                              defaults[name].axes)
+        np.testing.assert_array_equal(spec.probability.values, defaults[name].probability.values)
+
+
+def test_a_conditional_technology_may_name_a_single_prerequisite(tmp_path):
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    config["objecttypegenerator"]["conditional_technologies"] = {
+        "hems": {"unit": "building", "requires": "battery", "probability": {"efh_zfh": 0.5, "mfh": 0.25}}}
+    path = tmp_path / "config.yml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    (spec,) = load_run_configuration(path).settings.conditional_technologies
+
+    assert spec.prerequisites == ("battery",)
+    np.testing.assert_array_equal(spec.probability.values, [0.5, 0.25])
 
 
 def test_margin_values_follow_the_listed_axis_order(tmp_path):
